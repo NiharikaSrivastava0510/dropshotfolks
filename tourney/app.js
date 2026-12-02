@@ -1464,7 +1464,7 @@ document.addEventListener("click", async e=>{
   if(ds.sendqr){ const x=teamById(ds.sendqr), t=S.tourneys.find(y=>y.id===x?.tid); if(x&&t) await sendQr(t,x); return }
   if(ds.copy){ try{ await navigator.clipboard.writeText(ds.copy); toast("Copied") }catch{ toast(ds.copy) } return }
   if(ds.tcodeback){ S.code=null; render(); return }
-  if(ds.tcoderesend){ const r=await DSFLogin.start(S.code.email, tLinkUrl()); toast(r.ok?"New code sent":r.error||"Couldn't send"); if(r.link){ S.code.link=true; render() } return }
+  if(ds.tcoderesend){ const r=await DSFLogin.start(S.code.email, tLinkUrl()); toast(r.ok?"New code sent":r.error||"Couldn't send"); return }
   if(ds.tsignout){ await auth.signOut(); S.code=null; render(); return }
   if(ds.psignin==="google"){ try{ const c=await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
       if(ADMINS.includes(String(c.user.email||"").toLowerCase())) return location.reload();

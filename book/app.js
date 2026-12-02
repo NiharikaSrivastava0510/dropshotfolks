@@ -954,9 +954,10 @@ function signInPanel(){
   const c=S.code;   // {email, link} once a code (or link) has been emailed
   return `<section class="panel">
     <div><h2>Sign in to book</h2><p class="muted">We'll email you a 6-digit login code. No password to remember, and it proves the email is really yours.</p></div>
+    ${S.codeErr && !c?.email ? `<div class="banner warn"><div class="grow">${esc(S.codeErr)}</div></div>` : ""}
     <div class="signin">${c?.email ? (c.link ? `<p>📧 We've emailed a sign-in link to <b>${esc(c.email)}</b>. Open it on this device to sign in.</p><div class="row"><button class="btn small ghost" data-codeback="1" type="button">Use a different email</button></div>`
       : `<form id="codeIn" class="signin"><p style="margin:0">📧 We've emailed a code to <b>${esc(c.email)}</b>. It works for 10 minutes; check spam if you can't see it.</p>
-        <label class="f">Login code<input id="in-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" style="font-size:1.4rem;letter-spacing:.3em;text-align:center"></label>
+        <label class="f">6-digit login code<input id="in-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" style="font-size:1.4rem;letter-spacing:.3em;text-align:center"></label>
         <button class="btn primary" type="submit">Sign in</button>
         <div class="row"><button class="btn small ghost" data-coderesend="1" type="button">Send a new code</button><button class="btn small ghost" data-codeback="1" type="button">Use a different email</button></div></form>`)
       : `<form id="emailIn" class="signin">
@@ -2153,7 +2154,7 @@ document.addEventListener("click", async e=>{
   if(ds.ics){ downloadIcs(S.bookings.find(b=>b.id===ds.ics)); return }
   if(t.id==="signOut"){ if(Store.mode==="db"){ await firebase.auth().signOut(); location.reload() } else { S.me=null; ls.set("dsf:me",null); render() } return }
   if(ds.codeback){ S.code=null; render(); return }
-  if(ds.coderesend){ const r=await DSFLogin.start(S.code.email, location.origin+location.pathname); toast(r.ok?"New code sent":r.error||"Couldn't send"); if(r.link){ S.code.link=true; render() } return }
+  if(ds.coderesend){ const r=await DSFLogin.start(S.code.email, location.origin+location.pathname); toast(r.ok?"New code sent":r.error||"Couldn't send"); return }
   if(ds.vdone){ const u=firebase.auth().currentUser; if(!u) return; try{ await u.reload(); await u.getIdToken(true) }catch{}
     if(firebase.auth().currentUser?.emailVerified){ S.verified=true; toast("Email confirmed ✓"); render() } else toast("Not confirmed yet. Open the link in the email first."); return }
   if(ds.vsend){ try{ await firebase.auth().currentUser?.sendEmailVerification({url:location.origin+location.pathname}); toast(`Link sent to ${S.email}`) }catch(e){ toast(e?.code==="auth/too-many-requests"?"Please wait a few minutes before asking again.":"Couldn't send the link. Try again.") } return }
@@ -2483,7 +2484,7 @@ document.addEventListener("submit", async e=>{
     if(!validEmail(email)){ toast("Enter a valid email address"); return }
     const btn=e.target.querySelector("button[type=submit]"); if(btn) btn.disabled=true;
     const r=await DSFLogin.start(email, location.origin+location.pathname); if(btn) btn.disabled=false;
-    if(r.ok){ S.code={email, link:!!r.link}; render(); setTimeout(()=>$("#in-code")?.focus(),50) } else toast(r.error||"Couldn't send the code");
+    if(r.ok){ S.codeErr=null; S.code={email}; render(); setTimeout(()=>$("#in-code")?.focus(),50) } else { S.codeErr=r.error||"Couldn't send the code"; toast(S.codeErr); render() }
     return }
   if(e.target.id==="codeIn"){
     const code=($("#in-code")?.value||"").replace(/\D/g,""); if(code.length!==6){ toast("Type the 6-digit code from the email"); return }

@@ -65,14 +65,21 @@ section,.band{padding:clamp(72px,10vw,128px) 0;position:relative}
 .nav .wrap{display:flex;align-items:center;justify-content:center;gap:1.5rem}
 .next-count[hidden]{display:none!important}
 .book-now{background:var(--cream)}
-.bn-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
-.bn-card{display:flex;align-items:center;gap:14px;background:#fff;border:2px solid var(--beige-deep);border-radius:var(--radius);padding:12px 14px;text-decoration:none;color:var(--maroon-ink);box-shadow:var(--shadow);transition:transform .2s,border-color .2s}
-.bn-card:hover{transform:translateY(-3px);border-color:var(--gold)}
-.bn-date{flex:none;display:grid;place-items:center;width:64px;height:64px;border-radius:14px;background:var(--maroon);color:var(--cream);line-height:1.05;text-align:center}
-.bn-date b{font-size:.78rem;letter-spacing:.12em;text-transform:uppercase}.bn-date span{font-size:1.45rem;font-weight:800}
-.bn-date span.sm{font-size:.7rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
-.bn-body{display:grid;gap:2px;min-width:0;flex:1}.bn-body b{font-size:1.02rem}.bn-body small{color:var(--muted);font-size:.86rem}
-.bn-go{flex:none;padding:.5rem 1rem;font-size:.9rem}
+.bn-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
+.bn-card{display:flex;flex-direction:column;background:#fff;border:2px solid var(--beige-deep);border-radius:var(--radius);overflow:hidden;text-decoration:none;color:var(--maroon-ink);box-shadow:var(--shadow);transition:transform .25s,border-color .2s,box-shadow .25s}
+.bn-card:hover{transform:translateY(-5px);border-color:var(--gold);box-shadow:0 30px 60px -28px rgba(61,13,20,.55)}
+.bn-pic{position:relative;display:block;height:170px;overflow:hidden;background:var(--beige-warm)}
+.bn-pic img{width:100%;height:100%;object-fit:cover;display:block;transform:scale(var(--z,1));transition:transform .5s}
+.bn-card:hover .bn-pic img{transform:scale(calc(var(--z,1) * 1.06))}
+.bn-pic::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(61,13,20,.6))}
+.bn-kind{position:absolute;left:12px;bottom:11px;z-index:1;background:var(--cream);color:var(--maroon);font-weight:800;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:4px 11px}
+.bn-fee{position:absolute;right:12px;bottom:10px;z-index:1;background:var(--gold);color:var(--maroon-ink);font-weight:800;border-radius:999px;padding:3px 12px}
+.bn-info{display:grid;gap:4px;padding:14px 16px 16px}
+.bn-when{font-family:'Geist Mono',monospace;font-size:.74rem;letter-spacing:.1em;text-transform:uppercase;color:var(--maroon-soft)}
+.bn-info b{font-family:'Fraunces',serif;font-size:1.25rem;line-height:1.2}
+.bn-info small{color:var(--muted);font-size:.88rem}
+.bn-cta{margin-top:6px;font-weight:800;color:var(--maroon)}
+.bn-card:hover .bn-cta{color:var(--gold-deep,#B8831A)}
 .brand{display:flex;align-items:center;gap:.7rem;text-decoration:none;color:var(--cream);font-family:'Fraunces',serif;font-size:1.35rem;letter-spacing:-.01em;white-space:nowrap;flex-shrink:0}
 .brand img{width:56px;height:42px;border-radius:9px;object-fit:cover;padding:3px;background:#efe2c6;box-shadow:0 2px 10px rgba(0,0,0,.18)}
 .brand em{color:var(--beige-deep)}
@@ -803,13 +810,12 @@ footer ul a:hover{color:var(--cream)}
     <ul id="navMenu">
       <li><a href="#reviews" style="--i:0"><span class="ni ni-reviews" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></span>Reviews</a></li>
       <li><a href="#about" style="--i:1"><span class="ni ni-about" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></span>About</a></li>
-      <li><a href="#games" style="--i:2"><span class="ni ni-games" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a3 3 0 0 0 3-3H9a3 3 0 0 0 3 3z"/><path d="M9 18L6 4M15 18l3-14M12 18V3M7.5 11h9"/></svg></span>Games</a></li>
-      <li><a href="#photos" style="--i:3"><span class="ni ni-photos" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7l2-3h4l2 3"/><circle cx="12" cy="13.5" r="3.5"/></svg></span>Photos</a></li>
-      <li><a href="#coaching" style="--i:4"><span class="ni ni-coaching" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8" fill="currentColor"/></svg></span>Coaching</a></li>
-      <li><a href="#join" style="--i:5"><span class="ni ni-join" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg></span>Join</a></li>
-      <li><a href="#volunteer" style="--i:6"><span class="ni ni-volunteer" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span>Volunteer</a></li>
-      <li><a href="#team" style="--i:7"><span class="ni ni-team" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.3c3 .1 6 1.9 6 5.7"/></svg></span>Our Team</a></li>
-      <li><a href="https://www.instagram.com/dropshot_folks/" target="_blank" rel="noopener" style="--i:8"><span class="ni ni-instagram" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg></span>Instagram</a></li>
+      <li><a href="#photos" style="--i:2"><span class="ni ni-photos" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7l2-3h4l2 3"/><circle cx="12" cy="13.5" r="3.5"/></svg></span>Photos</a></li>
+      <li><a href="#coaching" style="--i:3"><span class="ni ni-coaching" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8" fill="currentColor"/></svg></span>Coaching</a></li>
+      <li><a href="#join" style="--i:4"><span class="ni ni-join" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg></span>Join</a></li>
+      <li><a href="#volunteer" style="--i:5"><span class="ni ni-volunteer" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span>Volunteer</a></li>
+      <li><a href="#team" style="--i:6"><span class="ni ni-team" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.3c3 .1 6 1.9 6 5.7"/></svg></span>Our Team</a></li>
+      <li><a href="https://www.instagram.com/dropshot_folks/" target="_blank" rel="noopener" style="--i:7"><span class="ni ni-instagram" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg></span>Instagram</a></li>
     </ul>
   </div>
 </nav>
@@ -846,7 +852,7 @@ footer ul a:hover{color:var(--cream)}
       <h2><span class="live" aria-hidden="true"></span>Weekly sessions</h2>
       <div class="next-row"><div class="next-day">Thu</div><div><b>18:30 – 21:30 · Level-wise courts</b><small>Swanlea School, E1 5DJ</small></div></div>
       <div class="next-row"><div class="next-day">Sat</div><div><b>13:00 – 16:00 · Train &amp; Play with Coach</b><small>Mulberry Sports &amp; Leisure Centre, E1 2JR</small></div></div>
-      <a href="#games" class="btn btn-line-light">See all session details</a>
+      <a href="#book" class="btn btn-line-light">See all session details</a>
     </aside>
   </div>
 </header>
@@ -906,8 +912,8 @@ footer ul a:hover{color:var(--cream)}
       <p class="lead" style="max-width:34ch">Pick a session, pay, and you're on the court for your level. Places are limited, so book early.</p>
     </div>
     <div class="bn-list" id="bookList">
-      <a class="bn-card" href="book/"><span class="bn-date"><b>Thu</b><span>Weekly</span></span><span class="bn-body"><b>Thursday Level-Wise Badminton</b><small>18:30 – 21:30 · Swanlea School, E1 5DJ</small></span><span class="btn btn-gold bn-go">Book</span></a>
-      <a class="bn-card" href="book/"><span class="bn-date"><b>Sat</b><span>Weekly</span></span><span class="bn-body"><b>Train &amp; Play with Coach</b><small>13:00 – 16:00 · Mulberry Sports &amp; Leisure Centre, E1 2JR</small></span><span class="btn btn-gold bn-go">Book</span></a>
+      <a class="bn-card" href="book/?type=games"><span class="bn-pic"><img src="images/cards/court-wide-1.jpg" alt="" loading="lazy"><span class="bn-kind">🏸 Games</span><span class="bn-fee">£15</span></span><span class="bn-info"><span class="bn-when">Every Thursday · 18:30 – 21:30</span><b>Thursday Level-Wise Badminton</b><small>📍 Swanlea School, E1 5DJ</small><span class="bn-cta">Tap to book →</span></span></a>
+      <a class="bn-card" href="book/?type=coach"><span class="bn-pic"><img src="images/cards/backhand-defence.jpg" alt="" loading="lazy"><span class="bn-kind">🎯 Coaching</span><span class="bn-fee">£30</span></span><span class="bn-info"><span class="bn-when">Every Saturday · 13:00 – 16:00</span><b>Train &amp; Play with Coach</b><small>📍 Mulberry Sports &amp; Leisure Centre, E1 2JR</small><span class="bn-cta">Tap to book →</span></span></a>
     </div>
     <div style="margin-top:1.4rem"><a href="book/" class="btn btn-gold">See all sessions &amp; book <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10h12m0 0l-4-4m4 4l-4 4"/></svg></a></div>
   </div>
@@ -983,8 +989,8 @@ footer ul a:hover{color:var(--cream)}
     <div class="doors">
       <a href="#about" class="door d1 reveal"><span class="bg" style="background-image:url('images/site/jump-reach.jpg');background-position:center 30%"></span><span class="num">01</span><span class="arrow"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h10m0 0l-4-4m4 4l-4 4"/></svg></span>
         <h3>About <em>us</em></h3><p>Who we are, how we started, and why a few hundred Londoners now spend their week nights chasing a shuttle.</p><span class="tag">Read the story →</span></a>
-      <a href="#games" class="door d2 reveal"><span class="bg" style="background-image:url('images/site/court-lunge.jpg');background-position:center 40%"></span><span class="num">02</span><span class="arrow"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h10m0 0l-4-4m4 4l-4 4"/></svg></span>
-        <h3>Games &amp; <em>timing</em></h3><p>Two sessions a week in East London. Level-wise games on Thursday evenings and Train &amp; Play with a coach on Saturday afternoons.</p><span class="tag">See the schedule →</span></a>
+      <a href="#book" class="door d2 reveal"><span class="bg" style="background-image:url('images/site/court-lunge.jpg');background-position:center 40%"></span><span class="num">02</span><span class="arrow"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h10m0 0l-4-4m4 4l-4 4"/></svg></span>
+        <h3>Book a <em>session</em></h3><p>Two sessions a week in East London. Level-wise games on Thursday evenings and Train &amp; Play with a coach on Saturday afternoons.</p><span class="tag">Book now →</span></a>
       <a href="#photos" class="door d3 reveal"><span class="bg" style="background-image:url('images/site/net-high-five.jpg');background-position:center 35%"></span><span class="num">03</span><span class="arrow"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h10m0 0l-4-4m4 4l-4 4"/></svg></span>
         <h3>Photos &amp; <em>video</em></h3><p>The smashes, the slips, the post-match high-fives. A scrapbook of the moments that make it worth the bus ride.</p><span class="tag">Open the album →</span></a>
       <a href="#coaching" class="door d4 reveal"><span class="bg" style="background-image:url('images/site/ready-stance.jpg');background-position:center 30%"></span><span class="num">04</span><span class="arrow"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8h10m0 0l-4-4m4 4l-4 4"/></svg></span>
@@ -1036,39 +1042,6 @@ footer ul a:hover{color:var(--cream)}
       <div class="foundation-card reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12h3l3-7 4 14 3-7h5"/></svg></div><div class="foundation-num">02.</div><h3>Fitness &amp; Physical Health</h3><p>Keeping the heart rate up and the body sharp. We're dedicated to staying active and building strength together.</p></div>
       <div class="foundation-card reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.3c3 .1 6 1.9 6 5.7"/></svg></div><div class="foundation-num">03.</div><h3>Socials &amp; Connections</h3><p>It's the people here. We believe in building genuine relationships and a supportive network on and off the court.</p></div>
       <div class="foundation-card reveal"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/></svg></div><div class="foundation-num">04.</div><h3>Competition &amp; Win</h3><p>Embracing the thrill of the game. We push each other to improve, compete fairly, and celebrate every victory.</p></div>
-    </div>
-  </div>
-</section>
-
-<!-- ============================================== GAMES & TIMING -->
-<section id="games">
-  <div class="wrap">
-    <div class="sec-head reveal">
-      <div>
-        <div class="kicker">Games &amp; timing</div>
-        <h2 class="h2">Show up to <em>any</em> session,<br>You will love it.</h2>
-      </div>
-      <a href="book/" class="btn btn-maroon">Book a Session <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10h12m0 0l-4-4m4 4l-4 4"/></svg></a>
-    </div>
-    <div class="sessions">
-      <article class="session reveal">
-        <div class="when"><span class="d">Thu</span><span class="t">18:30 – 21:30</span></div>
-        <div class="body">
-          <h3>Swanlea School</h3>
-          <p class="addr">4 courts · 31 Brady St, London E1 5DJ</p>
-          <span class="level green">Level-wise courts · D- to C+</span>
-          <div class="acts"><a href="book/" class="btn btn-maroon">Book Thursday</a><a href="https://www.google.com/maps/search/?api=1&amp;query=Swanlea%20School%2C%2031%20Brady%20St%2C%20London%20E1%205DJ" target="_blank" rel="noopener" class="btn btn-line">Directions</a></div>
-        </div>
-      </article>
-      <article class="session reveal">
-        <div class="when"><span class="d">Sat</span><span class="t">13:00 – 16:00</span></div>
-        <div class="body">
-          <h3>Train &amp; Play with Coach</h3>
-          <p class="addr">Mulberry Sports &amp; Leisure Centre · Richard St, London E1 2JR</p>
-          <span class="level">Coaching · £30 per session</span>
-          <div class="acts"><a href="book/?tp=1" class="btn btn-maroon">Book Saturday</a><a href="https://www.google.com/maps/search/?api=1&amp;query=Mulberry%20Sports%20%26%20Leisure%20Centre%2C%20Richard%20St%2C%20London%20E1%202JR" target="_blank" rel="noopener" class="btn btn-line">Directions</a></div>
-        </div>
-      </article>
     </div>
   </div>
 </section>
@@ -1486,7 +1459,6 @@ footer ul a:hover{color:var(--cream)}
         <ul>
           <li><a href="#about">About</a></li>
           <li><a href="#photos">Photos &amp; video</a></li>
-          <li><a href="#games">Games &amp; timing</a></li>
           <li><a href="#volunteer">Volunteer</a></li>
           <li><a href="#join">Group chat</a></li>
         </ul>
@@ -1925,15 +1897,30 @@ window.addEventListener('load', () => {
   function bookList(docs){
     const el = document.getElementById('bookList'); if (!el) return;
     const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-    const now = new Date(), xs = docs.map(d => { const f = d.fields || {}; return {date:str(f.date), st:str(f.start), en:str(f.end), title:str(f.title), venue:str(f.venue), price:str(f.price),
-        open:f.open?.booleanValue !== false, cancelled:f.cancelled?.booleanValue === true}; })
+    const num = (f, d) => f ? Number(f.integerValue ?? f.doubleValue ?? d) : d;
+    // the same photo the booking app shows on the session's card
+    const PICS = {games:['court-wide-1','group-high-five','court-wide-2','mixed-doubles','net-high-five','jump-smash'], coach:['backhand-defence','service-ready','ready-stance','eyes-on-shuttle']};
+    const LIB = ['court-wide-1','court-wide-2','group-high-five','net-high-five','mixed-doubles','jump-smash','jump-reach','net-lunge','court-lunge','court-three','kneel-celebrate','hero-hall','backhand-defence','service-ready','ready-stance','eyes-on-shuttle','shuttles'];
+    const now = new Date(), xs = docs.map(d => { const f = d.fields || {}, cs = f.courts?.mapValue?.fields || {};
+        const lv = Object.values(cs).map(c => (c.mapValue?.fields?.levels?.arrayValue?.values || []).map(v => v.stringValue));
+        const coach = /coach|train/i.test(str(f.title) || '') || (lv.length && lv.every(l => l.some(x => x === 'E' || x === 'E-')));
+        const pf = f.pic?.mapValue?.fields;
+        return {id:d.name.split('/').pop(), date:str(f.date), st:str(f.start), en:str(f.end), title:str(f.title), venue:str(f.venue), price:str(f.price), kind:coach ? 'coach' : 'games',
+          pic: pf ? {src:str(pf.src), x:num(pf.x,50), y:num(pf.y,40), z:num(pf.z,1)} : null,
+          open:f.open?.booleanValue !== false, cancelled:f.cancelled?.booleanValue === true}; })
       .filter(x => x.date && x.st && x.en && x.open && !x.cancelled && new Date(x.date + 'T' + x.en + ':00') > now)
       .sort((a, b) => (a.date + a.st).localeCompare(b.date + b.st)).slice(0, 4);
     if (!xs.length) return;
-    el.innerHTML = xs.map(x => { const d = new Date(x.date + 'T12:00:00');
-      return '<a class="bn-card" href="book/"><span class="bn-date"><b>' + d.toLocaleDateString('en-GB',{weekday:'short'}) + '</b><span>' + d.getDate() + '</span><span class="sm">' + d.toLocaleDateString('en-GB',{month:'short'}) + '</span></span>'
-        + '<span class="bn-body"><b>' + esc(x.title || 'Badminton session') + '</b><small>' + esc(x.st) + ' – ' + esc(x.en) + (x.venue ? ' · ' + esc(x.venue) : '') + (x.price ? ' · £' + esc(String(x.price).replace(/^£/, '')) : '') + '</small></span>'
-        + '<span class="btn btn-gold bn-go">Book</span></a>'; }).join('');
+    const img = x => { const p = x.pic;
+      if (p && p.src && (p.src.startsWith('lib:') && LIB.includes(p.src.slice(4)) || /^data:image\/(jpeg|png|webp);base64,/.test(p.src)))
+        return '<img src="' + esc(p.src.startsWith('lib:') ? 'images/cards/lib/' + p.src.slice(4) + '.jpg' : p.src) + '" alt="" loading="lazy" style="object-position:' + p.x + '% ' + p.y + '%;transform-origin:' + p.x + '% ' + p.y + '%;--z:' + p.z + '">';
+      const list = PICS[x.kind]; let h = 0; for (const ch of String(x.date)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      return '<img src="images/cards/' + list[h % list.length] + '.jpg" alt="" loading="lazy">'; };
+    el.innerHTML = xs.map(x => { const d = new Date(x.date + 'T12:00:00'), when = d.toLocaleDateString('en-GB',{weekday:'short', day:'numeric', month:'short'});
+      return '<a class="bn-card" href="book/?pick=' + encodeURIComponent(x.id) + '"><span class="bn-pic">' + img(x) + '<span class="bn-kind">' + (x.kind === 'coach' ? '🎯 Coaching' : '🏸 Games') + '</span>'
+        + (x.price ? '<span class="bn-fee">£' + esc(String(x.price).replace(/^£/, '')) + '</span>' : '') + '</span>'
+        + '<span class="bn-info"><span class="bn-when">' + esc(when) + ' · ' + esc(x.st) + ' – ' + esc(x.en) + '</span><b>' + esc(x.title || 'Badminton session') + '</b>'
+        + (x.venue ? '<small>📍 ' + esc(x.venue) + '</small>' : '') + '<span class="bn-cta">Tap to book →</span></span></a>'; }).join('');
   }
   function tick(){
     const now = new Date(), best = sessions.filter(x => x.en > now).sort((a, b) => a.st - b.st)[0];

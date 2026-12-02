@@ -2920,6 +2920,12 @@ setTimeout(()=>{ if(!Store.ready){ S.bootSlow=true; render() } }, 20000);   // o
   }
   const first={sessions:1,bookings:1,players:1,config:1,photos:1};
   const once=k=>{ if(first[k]){ delete first[k]; if(!Object.keys(first).length){ S.loaded=true;
+      // from the homepage: ?pick=<session> ticks that session, ?type=games|coach shows that kind
+      { const qp=new URLSearchParams(location.search), pk=qp.get("pick"), ty=qp.get("type");
+        if(pk && S.sessions.some(x=>x.id===pk && x.open!==false && !x.cancelled)){ S.picks.add(pk); savePicks(); S.tab="book"; S.ftype="all";
+          setTimeout(()=>{ const el=document.getElementById("pick-"+pk)?.closest(".tix"); if(el){ el.scrollIntoView({behavior:"smooth",block:"center"}); el.classList.add("picked-flash") } },500) }
+        if(ty==="games"||ty==="coach"){ S.ftype=ty; S.tab="book" }
+        if(pk||ty){ qp.delete("pick"); qp.delete("type"); history.replaceState(null,"",location.pathname+(qp.toString()?"?"+qp:"")) } }
       // a session code typed before signing in on this device
       const kc=ls.get("dsf:kcode",null); if(kc && S.uid){ ls.set("dsf:kcode",null); S.tab="court"; tryUnlock(kc) } } } render() };
   Store.listen("sessions", d=>{S.sessions=d; once("sessions")});

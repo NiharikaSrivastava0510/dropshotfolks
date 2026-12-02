@@ -2102,11 +2102,11 @@ async function mailPost(body){
   catch(e){ return {ok:false, error:"Couldn't reach the email script"} }
 }
 const mailBox = (title, inner) => `<div style="margin:0;padding:24px 12px;background:#EADBC8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto"><tr><td>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;margin:0 0 16px"><tr><td style="background:#7A1E2C;border:3px solid #2B2B2B;border-bottom-width:7px;border-radius:20px;padding:18px 20px">
-    <div style="display:inline-block;background:#EADBC8;color:#7A1E2C;border:2px solid #2B2B2B;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:800;letter-spacing:.12em">DROPSHOT FOLKS</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;margin:0 0 16px"><tr><td style="background:#7A1E2C;border:3px solid #3A1016;border-bottom-width:7px;border-radius:20px;padding:18px 20px">
+    <div style="display:inline-block;background:#EADBC8;color:#7A1E2C;border:2px solid #3A1016;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:800;letter-spacing:.12em">DROPSHOT FOLKS</div>
     <div style="font-family:'Bricolage Grotesque','Arial Black',Arial,sans-serif;font-size:26px;line-height:1.1;font-weight:800;color:#FFFFFF;margin:12px 0 0">${esc(title)}</div></td></tr></table>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;margin:0 0 16px"><tr><td style="background:#F6EEE3;border:3px solid #2B2B2B;border-bottom-width:7px;border-radius:20px;padding:18px 20px;color:#2B2B2B;font-size:16px;line-height:1.55">${inner.replace(/background:#7A2331;color:#fff/g,"background:#E3A82B;color:#2B2B2B;border:3px solid #2B2B2B;border-bottom-width:5px")}</td></tr></table>
-  <p style="text-align:center;font-size:15px;color:#2B2B2B;margin:0 0 4px">See you on court 🏸</p><p style="text-align:center;font-size:13px;color:#5C4B48;margin:0">Dropshot Folks · <i>Play. Meet. Repeat.</i></p></td></tr></table></div>`;
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;margin:0 0 16px"><tr><td style="background:#F6EEE3;border:3px solid #3A1016;border-bottom-width:7px;border-radius:20px;padding:18px 20px;color:#3A1016;font-size:16px;line-height:1.55">${inner.replace(/background:#7A2331;color:#fff/g,"background:#E3A82B;color:#3A1016;border:3px solid #3A1016;border-bottom-width:5px")}</td></tr></table>
+  <p style="text-align:center;font-size:15px;color:#3A1016;margin:0 0 4px">See you on court 🏸</p><p style="text-align:center;font-size:13px;color:#5C4B48;margin:0">Dropshot Folks · <i>Play. Meet. Repeat.</i></p></td></tr></table></div>`;
 const htmlText = t => esc(t).replace(/\n/g,"<br>");
 // the reminder email: bold "sticker" style in the club colours, built with tables and inline styles so it looks right in every mail app
 function reminderMail(s, r){
@@ -2122,31 +2122,31 @@ function reminderMail(s, r){
   // html version
   const F="font-family:'Bricolage Grotesque','Arial Black',-apple-system,Segoe UI,Roboto,Arial,sans-serif";
   const B="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif";
-  const card=(bg,inner,extra="")=>`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;margin:0 0 16px"><tr><td style="background:${bg};border:3px solid #2B2B2B;border-bottom-width:7px;border-radius:20px;padding:18px 20px;${extra}">${inner}</td></tr></table>`;
-  const chip=(t,bg="#FFFFFF")=>`<span style="display:inline-block;background:${bg};border:2px solid #2B2B2B;border-radius:999px;padding:5px 12px;margin:0 6px 8px 0;font-size:14px;font-weight:700;color:#2B2B2B">${t}</span>`;
+  const card=(bg,inner,extra="")=>`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;margin:0 0 16px"><tr><td style="background:${bg};border:3px solid #3A1016;border-bottom-width:7px;border-radius:20px;padding:18px 20px;${extra}">${inner}</td></tr></table>`;
+  const chip=(t,bg="#FFFFFF")=>`<span style="display:inline-block;background:${bg};border:2px solid #3A1016;border-radius:999px;padding:5px 12px;margin:0 6px 8px 0;font-size:14px;font-weight:700;color:#3A1016">${t}</span>`;
   const ticket=b=>card("#E3A82B",`<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-      <td style="vertical-align:middle"><div style="font-size:12px;font-weight:800;letter-spacing:.14em;color:#2B2B2B">${b.hostId?esc(b.name).toUpperCase()+"'S COURT":"YOUR COURT"}</div>
-        <div style="${F};font-size:44px;line-height:1;font-weight:800;color:#2B2B2B;margin:4px 0">Court ${esc(b.court)}</div>
-        <div style="font-size:15px;color:#2B2B2B">${esc(courtName(s,b.court))}</div></td>
+      <td style="vertical-align:middle"><div style="font-size:12px;font-weight:800;letter-spacing:.14em;color:#3A1016">${b.hostId?esc(b.name).toUpperCase()+"'S COURT":"YOUR COURT"}</div>
+        <div style="${F};font-size:44px;line-height:1;font-weight:800;color:#3A1016;margin:4px 0">Court ${esc(b.court)}</div>
+        <div style="font-size:15px;color:#3A1016">${esc(courtName(s,b.court))}</div></td>
       <td style="vertical-align:middle;text-align:right;font-size:46px;line-height:1">🏸</td></tr>
       <tr><td colspan="2" style="padding-top:12px">${chip(esc(stTxt(b)))}</td></tr></table>`);
-  const list=(arr)=>arr.map(x=>`<tr><td style="padding:7px 0;border-top:2px dashed #E0CDB4;font-size:15px;line-height:1.45;color:#2B2B2B">${esc(x)}</td></tr>`).join("");
+  const list=(arr)=>arr.map(x=>`<tr><td style="padding:7px 0;border-top:2px dashed #E0CDB4;font-size:15px;line-height:1.45;color:#3A1016">${esc(x)}</td></tr>`).join("");
   const html=`<div style="margin:0;padding:24px 12px;background:#EADBC8;font-family:${B}">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto"><tr><td>
-    ${card("#7A1E2C",`<div style="display:inline-block;background:#EADBC8;color:#7A1E2C;border:2px solid #2B2B2B;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:800;letter-spacing:.12em">DROPSHOT FOLKS</div>
+    ${card("#7A1E2C",`<div style="display:inline-block;background:#EADBC8;color:#7A1E2C;border:2px solid #3A1016;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:800;letter-spacing:.12em">DROPSHOT FOLKS</div>
       <div style="${F};font-size:36px;line-height:1.05;font-weight:800;color:#FFFFFF;margin:14px 0 6px">It's game night ${rel}! 🏸</div>
       <div style="font-size:16px;color:#F1E3CF">${esc(s.title||"Dropshot Folks session")}</div>`)}
-    <p style="font-size:17px;line-height:1.5;color:#2B2B2B;margin:0 0 16px;padding:0 4px">Hey ${esc(first)} 👋 you're on the list. Here's everything you need for ${rel}:</p>
+    <p style="font-size:17px;line-height:1.5;color:#3A1016;margin:0 0 16px;padding:0 4px">Hey ${esc(first)} 👋 you're on the list. Here's everything you need for ${rel}:</p>
     ${r.bookings.map(ticket).join("")}
     ${card("#F6EEE3",`${chip("📅 "+esc(when))}${chip("📍 "+esc(v.venue||"Venue"))}
-      ${v.address?`<div style="font-size:15px;color:#2B2B2B;margin:2px 0 12px">${esc(v.address)}</div>`:""}
-      ${v.address||v.venue?`<a href="${esc(mapsFor(v))}" style="display:inline-block;background:#FFFFFF;color:#2B2B2B;text-decoration:none;font-weight:800;border:2px solid #2B2B2B;border-radius:999px;padding:8px 16px;font-size:14px">🗺️ Get directions</a>`:""}`)}
-    ${note.length?card("#FBF1DC",`<div style="${F};font-size:21px;font-weight:800;color:#2B2B2B;margin:0 0 6px">📌 Before you pull up</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${list(note)}</table>`):""}
-    ${card("#FFFFFF",`<div style="${F};font-size:21px;font-weight:800;color:#2B2B2B;margin:0 0 6px">📜 House rules</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${list(rules)}</table>`)}
+      ${v.address?`<div style="font-size:15px;color:#3A1016;margin:2px 0 12px">${esc(v.address)}</div>`:""}
+      ${v.address||v.venue?`<a href="${esc(mapsFor(v))}" style="display:inline-block;background:#FFFFFF;color:#3A1016;text-decoration:none;font-weight:800;border:2px solid #3A1016;border-radius:999px;padding:8px 16px;font-size:14px">🗺️ Get directions</a>`:""}`)}
+    ${note.length?card("#FBF1DC",`<div style="${F};font-size:21px;font-weight:800;color:#3A1016;margin:0 0 6px">📌 Before you pull up</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${list(note)}</table>`):""}
+    ${card("#FFFFFF",`<div style="${F};font-size:21px;font-weight:800;color:#3A1016;margin:0 0 6px">📜 House rules</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${list(rules)}</table>`)}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 18px"><tr><td align="center">
-      <a href="${esc(BOOK_URL)}" style="display:inline-block;background:#E3A82B;color:#2B2B2B;text-decoration:none;${F};font-weight:800;font-size:18px;border:3px solid #2B2B2B;border-bottom-width:6px;border-radius:16px;padding:14px 26px">See your games →</a>
+      <a href="${esc(BOOK_URL)}" style="display:inline-block;background:#E3A82B;color:#3A1016;text-decoration:none;${F};font-weight:800;font-size:18px;border:3px solid #3A1016;border-bottom-width:6px;border-radius:16px;padding:14px 26px">See your games →</a>
     </td></tr></table>
-    <p style="text-align:center;font-size:15px;color:#2B2B2B;margin:0 0 4px">See you on court 🏸</p>
+    <p style="text-align:center;font-size:15px;color:#3A1016;margin:0 0 4px">See you on court 🏸</p>
     <p style="text-align:center;font-size:13px;color:#5C4B48;margin:0">Dropshot Folks · <i>Play. Meet. Repeat.</i></p>
   </td></tr></table></div>`;
   const subj = own ? `🏸 Game night ${rel}: Court ${own.court} · ${when}` : `🏸 Game night ${rel} · ${when}`;

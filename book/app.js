@@ -976,7 +976,7 @@ function render(){
     + (Store.mode==="db" && S.uid ? ` <button class="btn small" id="signOut" type="button">Sign out</button>` : "");
   const views = {court:viewCourt, book:viewBook, live:viewLive, mine:viewMine, partners:viewPartners, level:viewLevel, venue:viewVenue,
     "o-overview":orgOverview, "o-sessions":orgSessions, "o-players":orgPlayers, "o-club":orgClub, "o-reception":orgReception};
-  const head = view==="organiser" ? modeBanner() : reminderBanner() + modeBanner();
+  const head = view==="organiser" ? modeBanner() : profileBanner() + reminderBanner() + modeBanner();
   const rs = S.reception && S.sessions.find(x=>x.id===S.reception), rcOn = !!(rs && canRun(rs));
   const ds_ = !rcOn && S.cdisplay && S.sessions.find(x=>x.id===S.cdisplay), cdOn = !!(ds_ && canRun(ds_));
   document.body.classList.toggle("reception-on", rcOn || cdOn);
@@ -2239,6 +2239,12 @@ function bookPlan(){
   const first=rows[0]?.s;
   return {ids, guests:S.guests.map(g=>({...g})), rows, total:Math.round(total*100)/100, unknownFee, ref:first?payRef(p.name,first):""};
 }
+// "complete your profile" until the player has added a photo (every player page)
+function profileBanner(){
+  const p=meP(); if(!p || !S.loaded || S.photos[p.id] || S.needPhoto) return "";
+  return `<div class="banner warn profile-nag"><div class="row" style="gap:12px;align-items:center;flex-wrap:nowrap">${avatar(p.id,p.name,"lg")}<div class="grow"><b>📸 Complete your profile</b><br><span style="font-size:.9rem">Add a photo so players know who's who on court. Others see it with your first name and last initial (${esc(shortName(p.name))}). You'll need it to book.</span></div></div>
+    <label class="btn small primary" for="photoNag">📷 Add photo</label><input id="photoNag" type="file" accept="image/*" hidden></div>`;
+}
 // before booking: everyone adds a photo, so players recognise each other on court and in the lists
 function photoStepPanel(p){
   return `<section class="panel paystep"><div><span class="lbl">Step 1 of 2</span><h2>📸 Add your photo to book</h2>
@@ -2693,13 +2699,13 @@ document.addEventListener("change", async e=>{
     const ok = target[qi]===x.correct;
     S.qfb[m[1]] = x.correct!=null ? {i:qi, ok} : {i:qi, self:true, v:target[qi]}; S.qpos[m[1]]=qi+1; render();
     sfx("hit"); setTimeout(()=>sfx(x.correct==null?"power":ok?"win":"lose"),120); quizCall(m[1], target); return }
-  if(t.id==="r-photo" || t.id==="photoChange" || t.id==="photoBook"){
+  if(t.id==="r-photo" || t.id==="photoChange" || t.id==="photoBook" || t.id==="photoNag"){
     const file=t.files?.[0]; if(!file) return;
     try{ const img=await toThumb(file);
       if(t.id==="r-photo"){ S.reg.photo=img; render() }
       else if(t.id==="photoBook"){ if(!await savePhoto(S.me,img)) return; S.photos[S.me]=img; S.needPhoto=false; toast("Photo added ✓");   // carry on to payment
         const plan=bookPlan(); if(!plan){ render(); return } if(plan.total>0){ S.payStep=plan; render(); window.scrollTo({top:0,behavior:"smooth"}) } else await bookSelected() }
-      else if(await savePhoto(S.me,img)) toast("Photo updated");
+      else if(await savePhoto(S.me,img)){ S.photos[S.me]=img; toast(t.id==="photoNag"?"Profile complete ✓ Thanks!":"Photo updated"); render() }
     }catch{ toast("That file isn't a photo we can use. Try a JPG or PNG.") }
     return }
   if(t.dataset.setlv){ const p=S.players.find(x=>x.id===t.dataset.setlv), lv=t.value;

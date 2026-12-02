@@ -399,3 +399,5 @@ body.reception-on .who, body.reception-on .toprow{display:none!important}
 .whoplay .cl-names{display:flex;flex-wrap:wrap;gap:6px}
 .who-nm{display:inline-flex;align-items:center;gap:6px;padding-left:3px}
 .who-nm .av.sm{width:24px;height:24px;font-size:.62rem}
+.profile-nag{align-items:center;gap:12px;flex-wrap:wrap}
+.profile-nag .av.lg{width:52px;height:52px;flex:none}

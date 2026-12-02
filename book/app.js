@@ -1102,14 +1102,12 @@ function viewBook(){
       return ticket(s,{checked:!!myB||(!closed&&S.picks.has(s.id)), disabled:!!myB||closed, places:ct?cap(s,ct):1, left:ct?left:0, status}) })}
   </section>
   <section class="panel">
-    <div><h2>Bring a guest</h2><p class="muted">Guests answer the same questions and are placed on the court for their level. They're added to every session you tick above.</p></div>
+    <div><h2>Bring a guest</h2><p class="muted">Add your guest's name and the level they play. They go on the court for their level and are added to every session you tick above. Already booked? Add a guest from <a href="#" data-go="mine">My bookings</a>.</p></div>
     ${S.guests.length?`<div class="picks">${S.guests.map((g,i)=>`<div class="pick booked">${avatar("guest"+i,g.name)}<span class="t"><b>${esc(g.name)}</b><span>${lvChip(g.level)} ${esc(lvByCode(g.level).name)}</span></span><button class="btn small ghost danger" data-rmguest="${i}" style="margin-left:auto">Remove</button></div>`).join("")}</div>`:""}
     <details id="guestBox"><summary><b>Add a guest</b></summary>
       <div class="quiz" style="margin-top:10px">
-        <label class="f">Guest's full name<input id="g-name" placeholder="First and last name"></label>
-        ${quizFields("gq", S.gq)}
-        ${levelVerdict(levelFrom(S.gq),"guest")}
-        <div><button class="btn" type="button" id="addGuest" ${levelFrom(S.gq)?"":"disabled"}>Add guest</button></div>
+        ${guestFields("g")}
+        <div><button class="btn" type="button" id="addGuest">Add guest</button></div>
       </div>
     </details>
   </section>
@@ -1223,6 +1221,29 @@ function rotEditor(s,c,games,roster,r,inner){
   return inner ? body : `<details id="red-${k}"><summary>Edit rotation</summary>${body}</details>`;
 }
 
+// guest's name and the level they play (no quiz)
+// My bookings: bring a guest to a session you're already booked on (up to 3)
+function guestAdd(b,s,past){
+  if(b.hostId || past || b.status==="cancelled" || s.cancelled || s.open===false) return "";
+  const n=S.bookings.filter(x=>x.hostId===b.playerId && x.sessionId===s.id && x.status!=="cancelled").length;
+  if(n>=3) return "";
+  const pre="mg-"+b.id.replace(/\W/g,"");
+  return `<details class="guestadd" id="${pre}-box"><summary><b>➕ Bring a guest to this session</b>${n?` <span class="muted">(${n} added)</span>`:""}</summary>
+    <div class="quiz" style="margin-top:10px">${guestFields(pre)}<div><button class="btn small primary" type="button" data-addguest="${esc(b.id)}">Add guest</button></div></div></details>`;
+}
+function guestFields(pre){
+  return `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:end">
+    <label class="f" style="flex:1 1 220px">Guest's full name<input id="${pre}-name" maxlength="80" placeholder="First and last name" autocomplete="off"></label>
+    <label class="f" style="flex:1 1 220px">Level they play<select id="${pre}-level"><option value="">Choose a level…</option>${LEVELS.map(l=>`<option value="${l.code}">${l.code} · ${esc(l.name)}</option>`).join("")}</select></label></div>
+    <p class="muted" style="font-size:.85rem;margin:0">Not sure? See the <a href="#" data-go="level">Level guide</a>. The organiser checks levels on the night and can move them.</p>`;
+}
+function readGuest(pre){
+  const name=String($(`#${pre}-name`)?.value||"").trim().replace(/\s+/g," "), level=$(`#${pre}-level`)?.value||"";
+  if(!name){ toast("Add your guest's name"); return null }
+  if(name.length>80){ toast("That name is too long"); return null }
+  if(!lvByCode(level)){ toast("Choose the level your guest plays"); return null }
+  return {name, level};
+}
 /* ----- my bookings ----- */
 function viewMine(){
   const p = meP();
@@ -1253,7 +1274,9 @@ function bookingCard(b,s){
   const off = pointsState().off[b.id] || 0;
   const amount = Number.isFinite(fee) && fee>0 ? "£"+Math.max(0,fee*people-off).toFixed(2).replace(/\.00$/,"") : "";
   const allDetails = [c.accountName&&`Name: ${c.accountName}`, c.sortCode&&`Sort code: ${c.sortCode}`, c.accountNumber&&`Account number: ${c.accountNumber}`, amount&&`Amount: ${amount}`, `Reference: ${b.ref}`].filter(Boolean).join("\n");
-  const pay = b.status==="awaiting" && !isGuest ? `
+  const host = isGuest ? S.bookings.find(x=>x.sessionId===s.id && x.playerId===b.hostId && !x.hostId) : null;
+  const ownPay = isGuest && b.status==="awaiting" && host?.status!=="awaiting";   // guest added after the host paid: pay for the guest on its own
+  const pay = b.status==="awaiting" && (!isGuest || ownPay) ? `
     <p><b>Pay ${amount?amount:(feeOf(s)?esc(feeOf(s)):"the session fee")}${guests.length?` (you + ${guests.length} guest${guests.length>1?"s":""})`:""}</b>${off?` <span class="chip off">£${off} points reward taken off</span>`:""} by bank transfer from your banking app, using this reference so the organiser can match it.</p>
     <dl class="paybox">
       ${c.accountName?`<dt>Name</dt><dd>${esc(c.accountName)}</dd><span></span>`:""}
@@ -1279,8 +1302,8 @@ function bookingCard(b,s){
     <p>Court ${esc(b.court)} · ${esc(courtName(s,b.court))} ${courtChips(s,b.court)}${v.venue?` · ${esc(v.venue)}`:""}${offChip(b)}</p>
     ${b.status==="waitlist"?(freeOn(s,b.court)>0&&!past?`<div class="banner ok"><div class="grow"><b>🎉 A place is free on Court ${esc(b.court)}!</b> The first person on the waiting list to take it gets it.</div><button class="btn small primary" data-takeplace="${esc(b.id)}">Take the place</button></div>`:`<p class="muted">This court is full. If someone cancels, you'll get an email, and the first person to tap Take the place gets it.</p>`):""}
     ${b.status==="paid"?`<p class="muted">Thanks. The organiser will confirm once the payment arrives.</p>`:""}
-    ${isGuest&&b.status==="awaiting"?`<p class="muted">Paid together with your own place for this session.</p>`:""}
-    ${pay}${games}${cal}
+    ${isGuest&&b.status==="awaiting"&&!ownPay?`<p class="muted">Paid together with your own place for this session.</p>`:""}
+    ${pay}${games}${cal}${guestAdd(b,s,past)}
     <div class="log">${(b.log||[]).slice().reverse().map(e=>`<span>${fmtStamp(e.at)} — ${esc(e.text)}</span>`).join("")}</div>
     ${!past && b.status!=="cancelled"?`<div class="row"><button class="btn small ghost danger" data-cancel="${esc(b.id)}">Cancel ${isGuest?"guest":"booking"}</button><span class="muted" style="font-size:.82rem">${esc(S.cfg.policy)}</span></div>`:""}
   </div>`;
@@ -2014,9 +2037,9 @@ async function emailWaiters(s){
 
 /* ---------- actions ---------- */
 function addLog(b,text){ return {...b, log:[...(b.log||[]), {at:nowIso(), text}]} }
-async function bookSelected(){
+async function bookSelected(opt={}){
   const p=meP(); if(!p) return;
-  const ids=[...S.picks];
+  const ids=opt.ids||[...S.picks], guests=opt.guests||S.guests;
   if(!ids.length){ toast("Tick at least one session"); return }
   if(ids.length>8){ toast("You can book up to 8 sessions at a time"); return }
   const recent=ls.get("dsf:booktimes",[]).filter(x=>Date.now()-x<3600e3); if(recent.length>=6){ toast("That's a lot of booking from one device. Please try again later or message the organiser."); return }
@@ -2040,13 +2063,14 @@ async function bookSelected(){
     if(!myCourt){ ok=false; lines.push(BEGINNER.includes(p.level) && beginnersBarred(s) ? `${fmtDate(s.date)}: Thursday sessions aren't for beginners (E- and E). Coaching is a great way to start.` : `${fmtDate(s.date)}: this session isn't running a court for ${esc(p.level)} players`); continue }
     if(!S.bookings.find(b=>b.id===myId && b.status!=="cancelled")) await place(myId, {playerId:p.id, name:p.name, level:p.level}, myCourt, "You");
     const freeSlots=[1,2,3].filter(i=>!S.bookings.some(b=>b.id===`${s.id}_${p.id}_g${i}` && b.status!=="cancelled"));
-    for(const g of S.guests){
+    for(const g of guests){
       const k=freeSlots.shift(); if(!k){ ok=false; lines.push(`${fmtDate(s.date)} · ${esc(g.name)}: at most 3 guests per session`); continue }
       const gid=`${s.id}_${p.id}_g${k}`, gCourt=pickCourt(g.level);
       if(!gCourt){ ok=false; lines.push(`${fmtDate(s.date)} · ${esc(g.name)}: no court for ${esc(g.level)} players this session`); continue }
-      await place(gid, {playerId:`guest-${p.id}-${k}`, hostId:p.id, name:`${g.name} (guest of ${p.name.split(" ")[0]})`, level:g.level, quiz:packQuiz(g.ans)}, gCourt, g.name);
+      await place(gid, {playerId:`guest-${p.id}-${k}`, hostId:p.id, name:`${g.name} (guest of ${p.name.split(" ")[0]})`, level:g.level, ...(g.ans?{quiz:packQuiz(g.ans)}:{})}, gCourt, g.name);
     }
   }
+  if(opt.ids){ toast(lines.join(" · ").replace(/<[^>]+>/g,"")||"Done"); if(ok){ burst(); sfx("match") } render(); return }
   S.guests=[]; S.gq={}; S.picks.clear(); savePicks();
   S.result={ok, title: ok?"You're booked in. Pay to confirm your places.":"Booking done, with some notes:", lines};
   if(ok){ burst(); sfx("match") }
@@ -2109,11 +2133,13 @@ document.addEventListener("click", async e=>{
   if(ds.live){ S.liveSess=ds.live; render(); return }
   if(t.id==="bookSel"){ t.disabled=true; await bookSelected(); t.disabled=false; return }
   if(t.id==="addGuest"){
-    const name=$("#g-name").value.trim(), level=levelFrom(S.gq);
-    if(!name){ toast("Add your guest's name"); return }
-    if(!level){ toast("Answer all the questions for your guest"); return }
     if(S.guests.length>=3){ toast("You can bring up to 3 guests"); return }
-    S.guests.push({name, level, ans:{...S.gq}}); S.gq={}; $("#g-name").value=""; render(); toast(`${name} added`); return }
+    const g=readGuest("g"); if(!g) return;
+    S.guests.push(g); $("#g-name").value=""; $("#g-level").value=""; render(); toast(`${g.name} added. Tick your sessions and press Book.`); return }
+  if(ds.addguest){ const bid=ds.addguest, b=S.bookings.find(x=>x.id===bid); if(!b) return;
+    const pre="mg-"+bid.replace(/\W/g,""), g=readGuest(pre); if(!g) return;
+    $(`#${pre}-name`).value=""; $(`#${pre}-level`).value="";
+    t.disabled=true; await bookSelected({ids:[b.sessionId], guests:[g]}); t.disabled=false; return }
   if(ds.rmguest!=null){ S.guests.splice(Number(ds.rmguest),1); render(); return }
   if(ds.copy!=null){ copyText(ds.copy); return }
   if(ds.paid){

@@ -50,7 +50,7 @@ service cloud.firestore {
         && (!('createdAt' in d) || shortText(d.createdAt, 40));
     }
     // What a player may store on a booking they make. The document id must be
-    // "<session>_<their uid>" (or "..._g<n>" for a guest) so ids can't carry anything else.
+    // "<session>_<their uid>" (or "..._g1" to "..._g5" for a friend they bring) so ids can't carry anything else.
     function validBooking(id, d) {
       return d.keys().hasOnly(['playerId', 'hostId', 'name', 'level', 'quiz', 'sessionId', 'court', 'status', 'ref', 'createdAt', 'log'])
         && d.sessionId is string && d.sessionId.matches('[A-Za-z0-9_-]{1,80}')
@@ -60,8 +60,8 @@ service cloud.firestore {
         && (!('quiz' in d) || (d.quiz is map && d.quiz.size() <= 10))
         && (d.get('hostId', null) == null
             ? (id == d.sessionId + '_' + request.auth.uid && d.playerId == request.auth.uid)
-            : (id.matches(d.sessionId + '_' + request.auth.uid + '_g[1-3]')
-               && d.playerId.matches('guest-' + request.auth.uid + '-[1-3]')));
+            : (id.matches(d.sessionId + '_' + request.auth.uid + '_g[1-5]')
+               && d.playerId.matches('guest-' + request.auth.uid + '-[1-5]')));
     }
 
     // Session view: a device that entered the session's code (stored in unlocks/{uid}) may

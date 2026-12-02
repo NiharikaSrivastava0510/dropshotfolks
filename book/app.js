@@ -18,6 +18,7 @@ const feeNum = s => parseFloat(feeOf(s).replace(/[^0-9.]/g,""));
 // Saturday Train & Play with Coach at Mulberry: all levels on every court
 const TRAIN_PLAY = {start:"13:00", end:"16:00", title:"Train & Play with Coach", venue:"Mulberry Sports & Leisure Centre", address:"Richard St, London E1 2JR", price:"£30", note:"Coaching first, then games. All levels welcome."};
 const BEGINNER = ["E-","E"];
+const MAX_GUESTS = 5;   // friends (guests) one player can bring to a session; keep in step with firestore.rules
 const lvByCourt = n => LEVELS.find(l=>l.court===n);
 const CLR = {1:"var(--d1)",2:"var(--d2)",3:"var(--c1)",4:"var(--c2)"};
 const COACHING = "https://dropshotfolks.co.uk/#coaching";
@@ -1103,12 +1104,12 @@ function viewBook(){
       return ticket(s,{checked:!!myB||(!closed&&S.picks.has(s.id)), disabled:!!myB||closed, places:ct?cap(s,ct):1, left:ct?left:0, status}) })}
   </section>
   <section class="panel">
-    <div><h2>Bring a guest</h2><p class="muted">Add your guest's name and the level they play. They go on the court for their level and are added to every session you tick above. Already booked? Add a guest from <a href="#" data-go="mine">My bookings</a>.</p></div>
+    <div><h2>Bring a friend</h2><p class="muted">Bring up to ${MAX_GUESTS} friends. Add each friend's name and the level they play. They go on the court for their level and are added to every session you tick above. Already booked? Add friends from <a href="#" data-go="mine">My bookings</a>.</p></div>
     ${S.guests.length?`<div class="picks">${S.guests.map((g,i)=>`<div class="pick booked">${avatar("guest"+i,g.name)}<span class="t"><b>${esc(g.name)}</b><span>${lvChip(g.level)} ${esc(lvByCode(g.level).name)}</span></span><button class="btn small ghost danger" data-rmguest="${i}" style="margin-left:auto">Remove</button></div>`).join("")}</div>`:""}
-    <details id="guestBox"><summary><b>Add a guest</b></summary>
+    <details id="guestBox"><summary><b>➕ Add a friend</b></summary>
       <div class="quiz" style="margin-top:10px">
         ${guestFields("g")}
-        <div><button class="btn" type="button" id="addGuest">Add guest</button></div>
+        <div><button class="btn" type="button" id="addGuest">Add friend</button></div>
       </div>
     </details>
   </section>
@@ -1223,18 +1224,18 @@ function rotEditor(s,c,games,roster,r,inner){
 }
 
 // guest's name and the level they play (no quiz)
-// My bookings: bring a guest to a session you're already booked on (up to 3)
+// My bookings: bring a friend (guest) to a session you're already booked on (up to MAX_GUESTS)
 function guestAdd(b,s,past){
   if(b.hostId || past || b.status==="cancelled" || s.cancelled || s.open===false) return "";
   const n=S.bookings.filter(x=>x.hostId===b.playerId && x.sessionId===s.id && x.status!=="cancelled").length;
-  if(n>=3) return "";
+  if(n>=MAX_GUESTS) return "";
   const pre="mg-"+b.id.replace(/\W/g,"");
-  return `<details class="guestadd" id="${pre}-box"><summary><b>➕ Bring a guest to this session</b>${n?` <span class="muted">(${n} added)</span>`:""}</summary>
-    <div class="quiz" style="margin-top:10px">${guestFields(pre)}<div><button class="btn small primary" type="button" data-addguest="${esc(b.id)}">Add guest</button></div></div></details>`;
+  return `<details class="guestadd" id="${pre}-box"><summary><b>➕ Bring a friend to this session</b> <span class="muted">(up to ${MAX_GUESTS})</span>${n?` <span class="muted">(${n} added)</span>`:""}</summary>
+    <div class="quiz" style="margin-top:10px">${guestFields(pre)}<div><button class="btn small primary" type="button" data-addguest="${esc(b.id)}">Add friend</button></div></div></details>`;
 }
 function guestFields(pre){
   return `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:end">
-    <label class="f" style="flex:1 1 220px">Guest's full name<input id="${pre}-name" maxlength="80" placeholder="First and last name" autocomplete="off"></label>
+    <label class="f" style="flex:1 1 220px">Friend's full name<input id="${pre}-name" maxlength="80" placeholder="First and last name" autocomplete="off"></label>
     <label class="f" style="flex:1 1 220px">Level they play<select id="${pre}-level"><option value="">Choose a level…</option>${LEVELS.map(l=>`<option value="${l.code}">${l.code} · ${esc(l.name)}</option>`).join("")}</select></label></div>
     <p class="muted" style="font-size:.85rem;margin:0">Not sure? See the <a href="#" data-go="level">Level guide</a>. The organiser checks levels on the night and can move them.</p>`;
 }
@@ -2063,9 +2064,9 @@ async function bookSelected(opt={}){
     const myCourt=pickCourt(p.level);
     if(!myCourt){ ok=false; lines.push(BEGINNER.includes(p.level) && beginnersBarred(s) ? `${fmtDate(s.date)}: Thursday sessions aren't for beginners (E- and E). Coaching is a great way to start.` : `${fmtDate(s.date)}: this session isn't running a court for ${esc(p.level)} players`); continue }
     if(!S.bookings.find(b=>b.id===myId && b.status!=="cancelled")) await place(myId, {playerId:p.id, name:p.name, level:p.level}, myCourt, "You");
-    const freeSlots=[1,2,3].filter(i=>!S.bookings.some(b=>b.id===`${s.id}_${p.id}_g${i}` && b.status!=="cancelled"));
+    const freeSlots=Array.from({length:MAX_GUESTS},(_,i)=>i+1).filter(i=>!S.bookings.some(b=>b.id===`${s.id}_${p.id}_g${i}` && b.status!=="cancelled"));
     for(const g of guests){
-      const k=freeSlots.shift(); if(!k){ ok=false; lines.push(`${fmtDate(s.date)} · ${esc(g.name)}: at most 3 guests per session`); continue }
+      const k=freeSlots.shift(); if(!k){ ok=false; lines.push(`${fmtDate(s.date)} · ${esc(g.name)}: at most ${MAX_GUESTS} friends per session`); continue }
       const gid=`${s.id}_${p.id}_g${k}`, gCourt=pickCourt(g.level);
       if(!gCourt){ ok=false; lines.push(`${fmtDate(s.date)} · ${esc(g.name)}: no court for ${esc(g.level)} players this session`); continue }
       await place(gid, {playerId:`guest-${p.id}-${k}`, hostId:p.id, name:`${g.name} (guest of ${p.name.split(" ")[0]})`, level:g.level, ...(g.ans?{quiz:packQuiz(g.ans)}:{})}, gCourt, g.name);
@@ -2134,9 +2135,9 @@ document.addEventListener("click", async e=>{
   if(ds.live){ S.liveSess=ds.live; render(); return }
   if(t.id==="bookSel"){ t.disabled=true; await bookSelected(); t.disabled=false; return }
   if(t.id==="addGuest"){
-    if(S.guests.length>=3){ toast("You can bring up to 3 guests"); return }
+    if(S.guests.length>=MAX_GUESTS){ toast(`You can bring up to ${MAX_GUESTS} friends`); return }
     const g=readGuest("g"); if(!g) return;
-    S.guests.push(g); $("#g-name").value=""; $("#g-level").value=""; render(); toast(`${g.name} added. Tick your sessions and press Book.`); return }
+    S.guests.push(g); $("#g-name").value=""; $("#g-level").value=""; render(); toast(`${g.name} added (${S.guests.length} of ${MAX_GUESTS}). Tick your sessions and press Book.`); return }
   if(ds.addguest){ const bid=ds.addguest, b=S.bookings.find(x=>x.id===bid); if(!b) return;
     const pre="mg-"+bid.replace(/\W/g,""), g=readGuest(pre); if(!g) return;
     $(`#${pre}-name`).value=""; $(`#${pre}-level`).value="";

@@ -397,3 +397,5 @@ body.reception-on .who, body.reception-on .toprow{display:none!important}
 .whoplay{border:2px solid var(--stk);border-radius:16px;background:var(--surface);padding:8px 12px}
 .whoplay summary{cursor:pointer;font-weight:800;font-size:.92rem}
 .whoplay .cl-names{display:flex;flex-wrap:wrap;gap:6px}
+.who-nm{display:inline-flex;align-items:center;gap:6px;padding-left:3px}
+.who-nm .av.sm{width:24px;height:24px;font-size:.62rem}

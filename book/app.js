@@ -118,6 +118,11 @@ async function copyText(text, fallbackEl){
   catch{ if(fallbackEl){fallbackEl.hidden=false;fallbackEl.value=text;fallbackEl.select()} toast("Select the text and copy it") }
 }
 function hue(str){ let h=0; for(const ch of String(str)) h=(h*31+ch.charCodeAt(0))%360; return h }
+// what everyone else sees: first name and last initial ("Helen Carter" -> "Helen C."); friends lose the "(guest of ...)" part
+const shortName = n => { const t=String(n||"").replace(/\s*\(guest of[^)]*\)/i,"").trim().split(/\s+/).filter(Boolean); if(!t.length) return "Player";
+  return t[0] + (t.length>1 ? " "+t[t.length-1][0].toUpperCase()+"." : "") };
+// the organiser and the reception screen see full names; everyone else sees short names
+const pubName = n => (S.isAdmin && S.view==="organiser") ? String(n||"Player") : shortName(n);
 function avatar(id, name, cls=""){
   const img = S.photos[id];
   if(typeof img==="string" && /^data:image\/(jpeg|png|webp);base64,/.test(img)) return `<img class="av ${cls}" src="${esc(img)}" alt="">`;
@@ -579,7 +584,7 @@ function courtNow(s,c,games,r){
 }
 function gameBox(s,c,i,x,names,r,cur=0){
   const sc = scoreOf(s,c,i), teams = sc ? [sc.a,sc.b] : x.teams;
-  const nm = id => names[id] ?? S.players.find(p=>p.id===id)?.name ?? "Player";
+  const nm = id => pubName(names[id] ?? S.players.find(p=>p.id===id)?.name ?? "Player");
   const won = sc ? (sc.sa>sc.sb?0:1) : -1, now = r.live && i===cur && !sc;
   const side = (t,k) => `<div class="team ${won===k?"won":""}">${t.map(id=>`<div class="nm ${id===S.me?"me":""}">${avatar(id,nm(id),"sm")}<span>${esc(nm(id))}</span></div>`).join("")}</div>`;
   const mid = sc ? `<div class="sc">${sc.sa}–${sc.sb}<small>+${fmtPts(gamePts(sc))} pts each</small></div>` : `<div class="vs">vs</div>`;
@@ -670,7 +675,7 @@ function cdPopNext(force, mode="now", only){
   const s=S.sessions.find(x=>x.id===S.cdisplay); if(!s || !rotInfo(s).live) return;
   if(!force && document.activeElement?.closest?.(".scorein")) return;   // someone is typing a score: don't cover it
   const tab=S.cdTab, courts=(only||courtsOf(s).filter(c=>tab==="all"||tab===c||!courtsOf(s).includes(tab)));
-  const nm=(names,id)=>esc(names[id]||"Player"), pair=(t,names)=>t.map(id=>nm(names,id)).join(" &amp; ");
+  const nm=(names,id)=>esc(shortName(names[id]||"Player")), pair=(t,names)=>t.map(id=>nm(names,id)).join(" &amp; ");
   const rows=courts.map(c=>{ const {games,names,r}=courtPlan(s,c); if(!games.length) return null; const {cur}=courtNow(s,c,games,r), g=games[cur], nx=games[cur+1]; if(mode!=="next" && scoreOf(s,c,cur)) return null; return (mode==="next"?nx:g)?{c,g,nx,names}:null }).filter(Boolean);
   if(!rows.length) return;
   let el=$("#cdPop"); if(!el){ el=document.createElement("div"); el.id="cdPop"; el.className="cd-pop"; el.setAttribute("role","status"); el.setAttribute("aria-live","polite"); document.body.append(el) }
@@ -774,7 +779,7 @@ function viewReception(s){
 /* ---------- court display: a locked screen in the hall with one big tab per court (swipe, arrow keys or tap) ---------- */
 function viewCourtDisplay(s){
   const r=rotInfo(s), courts=courtsOf(s), tabs=[...courts,"all"], cur=tabs.includes(S.cdTab)?S.cdTab:courts[0];
-  const nm=(names,id)=>esc(names[id]||S.players.find(p=>p.id===id)?.name||"Player");
+  const nm=(names,id)=>esc(shortName(names[id]||S.players.find(p=>p.id===id)?.name||"Player"));
   const team=(t,names,side=0)=>`<div class="cd-team side${side}">${t.map(id=>`<span class="cd-pl">${avatar(id,names[id]||"Player","cd-av")}<span>${nm(names,id)}</span></span>`).join("")}</div>`;
   const vs=sc=>`<span class="cd-vs">${sc?`<b>${sc.sa}–${sc.sb}</b>`:`<em aria-hidden="true">🏸</em><b>VS</b>`}</span>`;
   const mxs=mixOf(s), mixLive = mxs && Date.now()>=mxs.fromT && Date.now()<mxs.toT;
@@ -1165,11 +1170,11 @@ function whoPlaying(s, opt={}){
   const bk=S.bookings.filter(b=>b.sessionId===s.id && holds(b)).sort((a,b)=>String(a.createdAt).localeCompare(b.createdAt));
   const wait=S.bookings.filter(b=>b.sessionId===s.id && b.status==="waitlist").length;
   if(!bk.length) return `<p class="muted who-empty" style="font-size:.85rem;margin:6px 4px 0">👥 No one's booked yet · be the first!</p>`;
-  const short=n=>{ const t=String(n||"").replace(/\s*\(guest of[^)]*\)/i,"").trim().split(/\s+/); return esc(t[0]+(t.length>1?" "+t[t.length-1][0]+".":"")) };
+  const short=n=>esc(shortName(n));
   const order=opt.court ? [opt.court, ...courtsOf(s).filter(c=>c!==opt.court)] : courtsOf(s);
   return `<details class="whoplay" id="who-${esc(s.id)}${opt.court?"-pay":""}" ${opt.open?"open":""}><summary>👥 Who's playing (${bk.length})${wait?` · ${wait} waiting`:""}</summary>
     <div style="display:grid;gap:8px;margin-top:8px">${order.map(c=>{ const on=bk.filter(b=>b.court===c); if(!on.length) return "";
-      return `<div><span class="lbl">Court ${c} · ${esc(courtName(s,c))} ${courtChips(s,c)}${opt.court===c?" · your court":""}</span><div class="cl-names" style="margin-top:4px">${on.map(b=>`<span class="cl-nm"><span>${short(b.name)}</span>${b.hostId?' <small class="muted">guest</small>':""}</span>`).join("")}</div></div>` }).join("")}</div></details>`;
+      return `<div><span class="lbl">Court ${c} · ${esc(courtName(s,c))} ${courtChips(s,c)}${opt.court===c?" · your court":""}</span><div class="cl-names" style="margin-top:4px">${on.map(b=>`<span class="cl-nm who-nm">${avatar(b.playerId,b.name,"sm")}<span>${short(b.name)}</span>${b.hostId?' <small class="muted">guest</small>':""}</span>`).join("")}</div></div>` }).join("")}</div></details>`;
 }
 function ticket(x, o){
   const v=venueOf(x), d=new Date(x.date+"T12:00:00"), fee=feeOf(x), k=kindOf(x), pct=o.places>0 ? Math.min(100, Math.round((o.places-Math.max(0,o.left))*100/o.places)) : 100;
@@ -1256,6 +1261,7 @@ function viewBook(){
   const bookable = sid => { const x=ups.find(y=>y.id===sid); return x && x.open!==false && courtFor(x,lv.code) && !S.bookings.some(b=>b.sessionId===sid && b.playerId===p.id && b.status!=="cancelled") };
   [...S.picks].forEach(id=>{ if(!bookable(id)) S.picks.delete(id) });
   const nPick = S.picks.size;
+  if(S.needPhoto && !S.photos[p.id]) return photoStepPanel(p);
   if(S.payStep) return payStepPanel(S.payStep);
   let html = "";
   if(S.result) html += `<div class="banner ${S.result.ok?"ok":"warn"}"><div class="grow"><b>${esc(S.result.title)}</b><ul>${S.result.lines.map(l=>`<li>${l}</li>`).join("")}</ul></div><button class="btn small" data-go="mine">See my bookings</button></div>`;
@@ -1336,7 +1342,7 @@ function pickLiveSession(){
   return ups.find(s=>rotInfo(s).on) || ups[0] || null;
 }
 function teamHtml(team, names){
-  return team.map(id=>`<div class="pl ${id===S.me?"me":""}">${avatar(id,names[id])}<span>${esc(names[id])}</span></div>`).join("");
+  return team.map(id=>`<div class="pl ${id===S.me?"me":""}">${avatar(id,names[id])}<span>${esc(pubName(names[id]))}</span></div>`).join("");
 }
 function viewLive(){
   if(!S.loaded) return `<section class="panel"><div class="empty loading">Loading…</div></section>`;
@@ -2233,6 +2239,13 @@ function bookPlan(){
   const first=rows[0]?.s;
   return {ids, guests:S.guests.map(g=>({...g})), rows, total:Math.round(total*100)/100, unknownFee, ref:first?payRef(p.name,first):""};
 }
+// before booking: everyone adds a photo, so players recognise each other on court and in the lists
+function photoStepPanel(p){
+  return `<section class="panel paystep"><div><span class="lbl">Step 1 of 2</span><h2>📸 Add your photo to book</h2>
+    <p class="muted">Your photo shows next to your name on the court lists, so everyone knows who's who. Others only see your first name and last initial (e.g. ${esc(shortName(p.name))}).</p></div>
+    <div class="row" style="gap:14px;align-items:center">${avatar(p.id,p.name,"lg")}<label class="btn primary" for="photoBook">📷 Choose a photo</label><input id="photoBook" type="file" accept="image/*" hidden><button class="btn ghost" data-photoback="1">← Back</button></div>
+    <p class="muted" style="font-size:.85rem;margin:0">A clear photo of your face works best. You can change it any time in My bookings.</p></section>`;
+}
 // step 2 of booking: pay, then confirm, and only then are the places booked
 function payStepPanel(g){
   const c=S.cfg, amt="£"+g.total.toFixed(2).replace(/\.00$/,""), places=g.rows.reduce((n,r)=>n+r.who.filter(w=>!w.full).length,0);
@@ -2358,11 +2371,13 @@ document.addEventListener("click", async e=>{
   if(ds.go){ e.preventDefault(); S.tab=ds.go; render(); window.scrollTo({top:0}); return }
   if(ds.golive){ e.preventDefault(); S.liveSess=ds.golive; S.tab="live"; render(); window.scrollTo({top:0}); return }
   if(ds.live){ S.liveSess=ds.live; render(); return }
-  if(t.id==="bookSel"){ const plan=bookPlan(); if(!plan) return;
+  if(t.id==="bookSel"){ if(!S.photos[S.me] && (Store.mode==="db" || PRACTICE)){ S.needPhoto=true; render(); window.scrollTo({top:0,behavior:"smooth"}); return }   // a photo first, so people know who's who on court
+    const plan=bookPlan(); if(!plan) return;
     if(plan.total>0){ S.payStep=plan; render(); window.scrollTo({top:0,behavior:"smooth"}); return }   // pay first, then book
     t.disabled=true; await bookSelected(); t.disabled=false; return }
   if(ds.paydone){ t.disabled=true; const g=S.payStep; S.payStep=null; await bookSelected({paid:true, ids:g.ids, guests:g.guests, fromBook:true}); t.disabled=false; return }
   if(ds.payback){ S.payStep=null; render(); return }
+  if(ds.photoback){ S.needPhoto=false; render(); return }
   if(t.id==="addGuest"){
     if(S.guests.length>=MAX_GUESTS){ toast(`You can bring up to ${MAX_GUESTS} friends`); return }
     const g=readGuest("g"); if(!g) return;
@@ -2678,10 +2693,12 @@ document.addEventListener("change", async e=>{
     const ok = target[qi]===x.correct;
     S.qfb[m[1]] = x.correct!=null ? {i:qi, ok} : {i:qi, self:true, v:target[qi]}; S.qpos[m[1]]=qi+1; render();
     sfx("hit"); setTimeout(()=>sfx(x.correct==null?"power":ok?"win":"lose"),120); quizCall(m[1], target); return }
-  if(t.id==="r-photo" || t.id==="photoChange"){
+  if(t.id==="r-photo" || t.id==="photoChange" || t.id==="photoBook"){
     const file=t.files?.[0]; if(!file) return;
     try{ const img=await toThumb(file);
       if(t.id==="r-photo"){ S.reg.photo=img; render() }
+      else if(t.id==="photoBook"){ if(!await savePhoto(S.me,img)) return; S.photos[S.me]=img; S.needPhoto=false; toast("Photo added ✓");   // carry on to payment
+        const plan=bookPlan(); if(!plan){ render(); return } if(plan.total>0){ S.payStep=plan; render(); window.scrollTo({top:0,behavior:"smooth"}) } else await bookSelected() }
       else if(await savePhoto(S.me,img)) toast("Photo updated");
     }catch{ toast("That file isn't a photo we can use. Try a JPG or PNG.") }
     return }

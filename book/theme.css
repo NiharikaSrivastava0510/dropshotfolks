@@ -391,3 +391,9 @@ body.reception-on .who, body.reception-on .toprow{display:none!important}
 .cd-wait-list li .when{font-size:.8rem;font-weight:800;opacity:.75;white-space:nowrap}
 .cd-wait-list li.soon{background:color-mix(in srgb,#F5C04A 30%,var(--surface))}
 .cd-wait-list li.soon .when{opacity:1}
+
+/* who's playing, under a games session card */
+.tixwrap{display:grid;gap:6px;align-content:start}
+.whoplay{border:2px solid var(--stk);border-radius:16px;background:var(--surface);padding:8px 12px}
+.whoplay summary{cursor:pointer;font-weight:800;font-size:.92rem}
+.whoplay .cl-names{display:flex;flex-wrap:wrap;gap:6px}

@@ -174,7 +174,7 @@ async function save(coll,id,data,okMsg){
 
 /* ---------- state ---------- */
 const TABS = {
-  player:[["book","Book a session"],["live","Live courts"],["mine","My bookings"],["court","Host view"],["level","Level guide"],["venue","Venue & contact"]],
+  player:[["book","Book a session"],["mine","My bookings"],["court","Host view"],["level","Level guide"],["venue","Venue & contact"]],
   organiser:[["o-overview","Overview"],["o-sessions","Sessions & bookings"],["o-reception","Reception"],["live","Live courts"],["o-players","Players"],["o-club","Club details"]]
 };
 const S = {
@@ -709,7 +709,7 @@ function burst(icons=["🏸","🎉","✨","🪶","🎊","🏆"]){
 function nextChip(){
   const s=upcoming()[0]; if(!s) return "";
   const r=rotInfo(s), v=venueOf(s);
-  return r.on ? `<span class="nc-live"></span><b>Live now</b> · ${esc(v.venue||"on court")} · <a href="#" data-go="live">Live courts →</a>`
+  return r.on ? `<span class="nc-live"></span><b>Live now</b> · ${esc(v.venue||"on court")}${liveAllowed(s)?` · <a href="#" data-golive="${esc(s.id)}">Live courts →</a>`:""}`
     : `🏸 Next: <b>${fmtDate(s.date)} · ${esc(s.start)}</b> · starts in <span class="cd" data-at="${sessStart(s).toISOString()}">–</span>`;
 }
 
@@ -961,7 +961,7 @@ function render(){
   const shut=new Set([...document.querySelectorAll("#main details[id]:not([open])")].map(d=>d.id));
   // players only ever get the player view; the organiser can switch
   const view = S.isAdmin ? S.view : "player", tabs = TABS[view];
-  const tab = tabs.some(([k])=>k===S.tab) ? S.tab : tabs[0][0];
+  const tab = tabs.some(([k])=>k===S.tab) || (S.tab==="live" && view==="player") ? S.tab : tabs[0][0];   // players reach Live courts from My bookings
   const anyLive = S.sessions.some(s=>rotInfo(s).on);
   $("#viewbar").hidden = !S.isAdmin;
   document.querySelectorAll("#viewbar [data-view]").forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.view===view)));
@@ -1159,6 +1159,17 @@ function registerPanel(fixed){
 const kindOf = s => needsCheck(s) ? "games" : "coach";
 const kindLabel = (k, list) => { const ts=list.filter(x=>kindOf(x)===k).map(x=>x.title||"").filter(Boolean), top=ts.sort((a,b)=>ts.filter(t=>t===b).length-ts.filter(t=>t===a).length)[0];
   return k==="games" ? (list.filter(x=>kindOf(x)==="games").every(x=>new Date(x.date+"T12:00:00").getDay()===4) ? "🏸 Thursday games" : "🏸 Level-wise games") : `🎯 ${top && top.length<=28 ? top : "Coaching"}` };
+// who's booked on a games session, by court (first name and last initial)
+function whoPlaying(s){
+  if(kindOf(s)!=="games") return "";
+  const bk=S.bookings.filter(b=>b.sessionId===s.id && holds(b)).sort((a,b)=>String(a.createdAt).localeCompare(b.createdAt));
+  const wait=S.bookings.filter(b=>b.sessionId===s.id && b.status==="waitlist").length;
+  if(!bk.length) return `<p class="muted who-empty" style="font-size:.85rem;margin:6px 4px 0">👥 No one's booked yet · be the first!</p>`;
+  const short=n=>{ const t=String(n||"").replace(/\s*\(guest of[^)]*\)/i,"").trim().split(/\s+/); return esc(t[0]+(t.length>1?" "+t[t.length-1][0]+".":"")) };
+  return `<details class="whoplay" id="who-${esc(s.id)}"><summary>👥 Who's playing (${bk.length})${wait?` · ${wait} waiting`:""}</summary>
+    <div style="display:grid;gap:8px;margin-top:8px">${courtsOf(s).map(c=>{ const on=bk.filter(b=>b.court===c); if(!on.length) return "";
+      return `<div><span class="lbl">Court ${c} · ${esc(courtName(s,c))} ${courtChips(s,c)}</span><div class="cl-names" style="margin-top:4px">${on.map(b=>`<span class="cl-nm"><span>${short(b.name)}</span>${b.hostId?' <small class="muted">guest</small>':""}</span>`).join("")}</div></div>` }).join("")}</div></details>`;
+}
 function ticket(x, o){
   const v=venueOf(x), d=new Date(x.date+"T12:00:00"), fee=feeOf(x), k=kindOf(x), pct=o.places>0 ? Math.min(100, Math.round((o.places-Math.max(0,o.left))*100/o.places)) : 100;
   const beg = x.id===S.begId && !o.checked && !o.disabled;   // the next session nobody's picked yet asks to be tapped
@@ -1215,7 +1226,7 @@ function guestBook(){
   const tot=picksTotal(picked);
   return `${ticker(ups)}<section class="panel bookhero"><div><span class="lbl">Book a session</span><h2>Pick your games 🏸</h2><p class="muted">Tap the sessions you'd like, then press Continue. ${ups.length} coming up.</p></div>
     ${ticketList(ups, x=>{ const places=courtsOf(x).reduce((t,c)=>t+cap(x,c),0), left=places-S.bookings.filter(b=>b.sessionId===x.id && ACTIVE.includes(b.status)).length;
-      return ticket(x,{checked:S.picks.has(x.id), places, left, status:`${placesNote(left)}${needsCheck(x)?`<span class="chip st-waitlist">Level check needed</span>`:`<span class="chip st-confirmed">All welcome · no level check</span>`}`}) })}</section>
+      return `<div class="tixwrap">${ticket(x,{checked:S.picks.has(x.id), places, left, status:`${placesNote(left)}${needsCheck(x)?`<span class="chip st-waitlist">Level check needed</span>`:`<span class="chip st-confirmed">All welcome · no level check</span>`}`})}${whoPlaying(x)}</div>` })}</section>
   <section class="panel bookbar ${n?"on":""}"><div class="bb-row"><div class="bb-info"><h3>${n?`${n} session${n>1?"s":""} picked${tot>0?` · <span class="bb-tot">£${tot.toFixed(2).replace(/\.00$/,"")}</span>`:""}`:"Pick your sessions"}</h3>
     ${n?pickChips(picked):`<p class="muted">Tap a session above to pick it.</p>`}</div>
     <div class="row"><button class="btn primary" data-gostep="account" ${n?"":"disabled"}>Continue →</button><button class="btn small ghost" data-gostep="account">I already have an account</button></div></div></section>`;
@@ -1257,7 +1268,7 @@ function viewBook(){
       const status = myB ? `<span class="chip st-confirmed">✓ Booked</span> Court ${esc(myB.court)} ${stChip(myB.status)}`
         : closed ? `<span class="chip st-waitlist">${s.cancelled?"Cancelled":noCourt?`Not running for ${esc(lv.code)} players`:"Booking closed"}</span>`
         : `${placesNote(left)} <span class="muted">· Court ${ct} · ${esc(courtName(s,ct))}</span>`;
-      return ticket(s,{checked:!!myB||(!closed&&S.picks.has(s.id)), disabled:!!myB||closed, places:ct?cap(s,ct):1, left:ct?left:0, status}) })}
+      return `<div class="tixwrap">${ticket(s,{checked:!!myB||(!closed&&S.picks.has(s.id)), disabled:!!myB||closed, places:ct?cap(s,ct):1, left:ct?left:0, status})}${whoPlaying(s)}</div>` })}
   </section>
   <section class="panel">
     <div><h2>Bring a friend</h2><p class="muted">Bring up to ${MAX_GUESTS} friends. Add each friend's name and the level they play. They go on the court for their level and are added to every session you tick above. Already booked? Add friends from <a href="#" data-go="mine">My bookings</a>.</p></div>
@@ -1271,7 +1282,7 @@ function viewBook(){
   </section>
   <section class="panel bookbar ${nPick?"on":""}">
     <div class="row" style="justify-content:space-between"><div><h3>${nPick?`${nPick} session${nPick>1?"s":""} picked`:"Ready to book?"}</h3>${pickChips([...S.picks].map(id=>ups.find(x=>x.id===id)).filter(Boolean))}<p class="muted">${nPick?"Your place isn't held until you press Book. ":"Tick the sessions you want above. "}${(()=>{ const ps=[...S.picks].map(id=>ups.find(x=>x.id===id)).filter(Boolean), tot=ps.reduce((a,x)=>a+(feeNum(x)||0),0);
-      return nPick && tot>0 ? `£${tot.toFixed(2).replace(/\.00$/,"")} per person in total. ` : S.cfg.price?`${esc(money(S.cfg.price))} per person per session${ups.some(x=>x.price)?", unless a session shows its own fee":""}. `:"" })()}You'll see how to pay in My bookings.</p></div>
+      return nPick && tot>0 ? `£${tot.toFixed(2).replace(/\.00$/,"")} per person in total. ` : S.cfg.price?`${esc(money(S.cfg.price))} per person per session${ups.some(x=>x.price)?", unless a session shows its own fee":""}. `:"" })()}You'll see how to pay on the next step.</p></div>
     <button class="btn primary" id="bookSel" ${nPick?"":"disabled"}>${nPick?`Book ${nPick} session${nPick>1?"s":""}`:"Book selected sessions"}${S.guests.length?` + ${S.guests.length} guest${S.guests.length>1?"s":""}`:""}</button></div>
   </section>
   ${remindPanel(p)}`;
@@ -1316,8 +1327,10 @@ function remindPanel(p){
 
 /* ----- live courts ----- */
 function liveKey(){ return S.sessions.map(s=>s.id+":"+rotInfo(s).idx).join(",") }
+// players only see the live courts of sessions they're booked on (the organiser sees all)
+const liveAllowed = s => (S.isAdmin && S.view==="organiser") || canRun(s) || S.bookings.some(b=>b.sessionId===s.id && (b.playerId===S.me || b.hostId===S.me) && ACTIVE.includes(b.status));
 function pickLiveSession(){
-  const ups = upcoming();
+  const ups = upcoming().filter(liveAllowed);
   if(S.liveSess && ups.find(s=>s.id===S.liveSess)) return ups.find(s=>s.id===S.liveSess);
   return ups.find(s=>rotInfo(s).on) || ups[0] || null;
 }
@@ -1326,8 +1339,8 @@ function teamHtml(team, names){
 }
 function viewLive(){
   if(!S.loaded) return `<section class="panel"><div class="empty loading">Loading…</div></section>`;
-  const ups = upcoming(), s = pickLiveSession();
-  if(!s) return `<section class="panel"><h2>Live courts</h2><div class="empty">No sessions coming up.</div></section>`;
+  const ups = upcoming().filter(liveAllowed), s = pickLiveSession();
+  if(!s) return `<section class="panel"><h2>Live courts</h2><div class="empty">Live courts are for players booked on a session. Once you're booked, open them from <a href="#" data-go="mine">My bookings</a>.</div></section>`;
   const r = rotInfo(s), v = venueOf(s);
   return `<section class="panel">
     ${canRun(s)?`<div class="row" style="justify-content:flex-end"><button class="btn small primary" data-cdopen="${esc(s.id)}">📺 Open court display</button></div>`:""}
@@ -1453,7 +1466,7 @@ function bookingCard(b,s){
     const {games:gs, r} = courtPlan(s,b.court), {cur} = courtNow(s,b.court,gs,r);
     const mineIdx = gs.map((g,i)=>g.teams.flat().includes(b.playerId)?i:-1).filter(i=>i>=0);
     games = gs.length ? `<p><span class="lbl">Your games</span> ${mineIdx.map(i=>`<span class="chip ${r.live&&i===cur?"st-confirmed":"st-waitlist"}">#${i+1}${i===cur&&r.live?" · on now":i<cur?" · played":""}</span>`).join(" ")} <a href="#" data-golive="${s.id}">Live court</a></p>`
-      : `<p class="muted">Your rotation starts once 4 players have checked in at reception on Court ${esc(b.court)}. Tap your name on the reception screen when you arrive.</p>`;
+      : `<p class="muted">Your rotation starts once 4 players have checked in at reception on Court ${esc(b.court)}. Tap your name on the reception screen when you arrive. <a href="#" data-golive="${s.id}">Live courts</a></p>`;
   }
   const cal = b.status==="confirmed" && !past && !isGuest ? `<div class="row"><a class="btn small" href="${gcalUrl(b,s)}" target="_blank" rel="noopener">Add to Google Calendar</a><button class="btn small" data-ics="${esc(b.id)}">Download calendar reminder</button>${v.address?`<a class="btn small" href="${mapsFor(v)}" target="_blank" rel="noopener">Directions</a>`:""}</div>` : "";
   return `<div class="bk">

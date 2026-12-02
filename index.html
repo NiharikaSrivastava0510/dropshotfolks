@@ -62,7 +62,8 @@ section,.band{padding:clamp(72px,10vw,128px) 0;position:relative}
 /* ---------- Nav ---------- */
 .nav{position:fixed;inset:0 0 auto 0;z-index:100;transition:background .3s ease,box-shadow .3s ease,padding .3s ease;padding:18px 0}
 .nav.scrolled{background:rgba(42,8,13,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 10px 30px -20px rgba(0,0,0,.6);padding:10px 0}
-.nav .wrap{display:flex;align-items:center;gap:1.5rem}
+.nav .wrap{display:flex;align-items:center;justify-content:center;gap:1.5rem}
+.next-count[hidden]{display:none!important}
 .book-now{background:var(--cream)}
 .bn-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
 .bn-card{display:flex;align-items:center;gap:14px;background:#fff;border:2px solid var(--beige-deep);border-radius:var(--radius);padding:12px 14px;text-decoration:none;color:var(--maroon-ink);box-shadow:var(--shadow);transition:transform .2s,border-color .2s}
@@ -75,7 +76,7 @@ section,.band{padding:clamp(72px,10vw,128px) 0;position:relative}
 .brand{display:flex;align-items:center;gap:.7rem;text-decoration:none;color:var(--cream);font-family:'Fraunces',serif;font-size:1.35rem;letter-spacing:-.01em;white-space:nowrap;flex-shrink:0}
 .brand img{width:56px;height:42px;border-radius:9px;object-fit:cover;padding:3px;background:#efe2c6;box-shadow:0 2px 10px rgba(0,0,0,.18)}
 .brand em{color:var(--beige-deep)}
-#navMenu{display:flex;list-style:none;gap:1.05rem;margin-left:auto}
+#navMenu{display:flex;list-style:none;gap:1.05rem;margin:0 auto}
 #navMenu a{color:rgba(250,243,227,.85);text-decoration:none;font-size:.92rem;font-weight:500;position:relative;padding:.3rem 0;white-space:nowrap}
 #navMenu a::after{content:"";position:absolute;left:0;right:100%;bottom:0;height:1.5px;background:var(--beige-deep);transition:right .25s ease}
 #navMenu a:hover{color:var(--cream)}
@@ -799,7 +800,6 @@ footer ul a:hover{color:var(--cream)}
     <button type="button" class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false" aria-controls="navMenu">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
     </button>
-    <a href="book/" class="btn btn-gold nav-cta"><span class="ni ni-book" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M9 15l2 2 4-4"/></svg></span>Book a Session</a>
     <ul id="navMenu">
       <li><a href="#reviews" style="--i:0"><span class="ni ni-reviews" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></span>Reviews</a></li>
       <li><a href="#about" style="--i:1"><span class="ni ni-about" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></span>About</a></li>

@@ -1183,13 +1183,16 @@ function whoPlaying(s, opt={}){
     <div style="display:grid;gap:8px;margin-top:8px">${order.map(c=>{ const on=bk.filter(b=>b.court===c); if(!on.length) return "";
       return `<div><span class="lbl">Court ${c} · ${esc(courtName(s,c))} ${courtChips(s,c)}${opt.court===c?" · your court":""}</span><div class="cl-names" style="margin-top:4px">${on.map(b=>`<span class="cl-nm who-nm">${avatar(b.playerId,b.name,"sm")}<span>${short(b.name)}</span>${b.hostId?' <small class="muted">guest</small>':""}</span>`).join("")}</div></div>` }).join("")}</div></details>`;
 }
+// a club photo across the top of each session card (games: on-court shots, coaching: technique shots); same photo for a session every time
+const CARD_PICS = {games:["court-wide-1","group-high-five","court-wide-2","mixed-doubles","net-high-five","jump-smash"], coach:["backhand-defence","service-ready","ready-stance","eyes-on-shuttle"]};
+const cardPic = x => { const list=CARD_PICS[kindOf(x)]||CARD_PICS.games; let h=0; for(const ch of String(x.date||x.id)) h=(h*31+ch.charCodeAt(0))>>>0; return `../images/cards/${list[h%list.length]}.jpg` };
 function ticket(x, o){
   const v=venueOf(x), d=new Date(x.date+"T12:00:00"), fee=feeOf(x), k=kindOf(x), pct=o.places>0 ? Math.min(100, Math.round((o.places-Math.max(0,o.left))*100/o.places)) : 100;
   const beg = x.id===S.begId && !o.checked && !o.disabled;   // the next session nobody's picked yet asks to be tapped
   return `<label class="tix k-${k} ${o.checked?"on":""} ${o.disabled?"off":""} ${beg?"beg":""}">${beg?`<span class="beg-tag" aria-hidden="true">👆 Next up · tap me!</span>`:""}<input type="checkbox" id="pick-${x.id}" data-pick="${x.id}" ${o.disabled?"disabled":""} ${o.checked?"checked":""} aria-label="${esc(fmtLong(x.date))} ${esc(x.title||"session")}">
+    <span class="tix-cover"><img src="${cardPic(x)}" alt="" loading="lazy" decoding="async"><span class="tix-cover-kind">${k==="games"?"🏸 Games":"🎯 Coaching"}</span>${fee?`<span class="tix-cover-fee">${esc(fee)}</span>`:""}</span>
     <span class="tix-stub"><b>${esc(d.toLocaleDateString("en-GB",{weekday:"short"}))}</b><span class="d">${d.getDate()}</span><span>${esc(d.toLocaleDateString("en-GB",{month:"short"}))}</span></span>
     <span class="tix-body">
-      <span class="tix-top"><span class="tix-kind">${k==="games"?"🏸 Games":"🎯 Coaching"}</span>${fee?`<span class="tix-fee">${esc(fee)}</span>`:""}</span>
       <b class="tix-title">${esc(x.title||"Session")}</b>
       <span class="tix-meta"><span>🕒 ${esc(x.start)}–${esc(x.end)}</span>${v.venue?`<span>📍 ${esc(v.venue)}</span>`:""}</span>
       ${faces(x)}

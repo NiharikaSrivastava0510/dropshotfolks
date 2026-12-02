@@ -100,6 +100,22 @@ section,.band{padding:clamp(72px,10vw,128px) 0;position:relative}
 @keyframes heroZoom{to{transform:scale(1)}}
 .hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(42,8,13,.95) 0%,rgba(61,13,20,.82) 38%,rgba(61,13,20,.35) 75%,rgba(61,13,20,.5) 100%),linear-gradient(0deg,rgba(42,8,13,.9) 0%,transparent 45%)}
 .hero .wrap{width:100%;display:grid;grid-template-columns:1.35fr .9fr;gap:3rem;align-items:end}
+.hero{flex-direction:column;align-items:stretch;padding-top:96px}
+.hero::after{background:radial-gradient(ellipse at 50% 38%,rgba(61,13,20,.55) 0%,rgba(42,8,13,.82) 60%,rgba(42,8,13,.95) 100%)}
+.hero-center{position:relative;z-index:1;min-height:calc(100svh - 96px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:1rem;padding:0 var(--gutter) 2rem}
+.hero-center .hero-logo{margin-bottom:0;justify-content:center}
+.hero-center .tagline{margin:0 0 1.2rem}
+.big-book{font-size:clamp(1.7rem,5.2vw,3.4rem);font-weight:800;padding:.7em 1.5em;border-radius:999px;gap:.5em;letter-spacing:-.01em;box-shadow:0 22px 60px -14px rgba(227,168,43,.85),0 0 0 6px rgba(227,168,43,.18);animation:bigBookPulse 2.6s ease-in-out infinite}
+.big-book svg{width:.8em;height:.8em}
+.big-book{white-space:nowrap}
+@media (max-width:520px){.big-book{font-size:1.55rem;padding:.75em 1.2em;width:100%;justify-content:center}}
+.big-book:hover{transform:translateY(-3px) scale(1.03)}
+@keyframes bigBookPulse{0%,100%{box-shadow:0 22px 60px -14px rgba(227,168,43,.85),0 0 0 6px rgba(227,168,43,.18)}50%{box-shadow:0 22px 60px -14px rgba(227,168,43,.95),0 0 0 16px rgba(227,168,43,0)}}
+.big-book-sub{margin-top:.6rem;font-size:clamp(.95rem,1.6vw,1.15rem);color:rgba(250,243,227,.85)}
+.hero-center .next-count{margin-top:.2rem}
+.hero-more{margin-top:1.6rem;color:rgba(250,243,227,.7);text-decoration:none;font-size:.9rem;letter-spacing:.08em}
+.hero-more:hover{color:var(--cream)}
+@media (prefers-reduced-motion:reduce){.big-book{animation:none}}
 .hero-logo{display:flex;align-items:center;gap:clamp(.8rem,2vw,1.2rem);margin-bottom:1.4rem}
 .hero-logo img{height:clamp(64px,9vw,96px);width:auto;border-radius:14px;padding:6px;background:#efe2c6;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 .hero-logo span{font-family:'Fraunces',serif;font-weight:700;text-transform:uppercase;letter-spacing:-.02em;line-height:1;font-size:clamp(1.6rem,4vw,2.8rem);color:#d8c4a0}
@@ -802,10 +818,16 @@ footer ul a:hover{color:var(--cream)}
 <header class="hero" id="top">
   <div class="hero-bg" aria-hidden="true"></div>
   <span class="hero-shuttle" aria-hidden="true">🏸</span>
+  <div class="hero-center">
+    <div class="hero-logo"><img src="images/logo-mark.png" alt="Dropshot Folks logo"><span>Dropshot <em>Folks</em></span></div>
+    <p class="tagline">Play. Meet. Repeat.</p>
+    <a href="book/" class="btn btn-gold big-book"><span aria-hidden="true">🏸</span> Book a Session <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 10h12m0 0l-4-4m4 4l-4 4"/></svg></a>
+    <p class="big-book-sub">Thursday games · 18:30 &nbsp;·&nbsp; Saturday coaching · 13:00 &nbsp;·&nbsp; East London</p>
+    <div class="next-count" id="nextCount" hidden></div>
+    <a href="#about" class="hero-more" aria-label="More about us">More about us ↓</a>
+  </div>
   <div class="wrap">
     <div>
-      <div class="hero-logo"><img src="images/logo-mark.png" alt="Dropshot Folks logo"><span>Dropshot <em>Folks</em></span></div>
-      <p class="tagline">Play. Meet. Repeat.</p>
       <div class="kicker">A badminton community · London</div>
       <h1>For the love of the <em>dropshot</em> and the <span class="stroke">folks</span> who play it.</h1>
       <p class="hero-sub">Dropshot Folks is a community of weekday warriors, weekend smashers and curious beginners — meeting up to play, sweat, and share the only sport where falling over is a flex.</p>
@@ -822,7 +844,6 @@ footer ul a:hover{color:var(--cream)}
     </div>
     <aside class="next-card" aria-label="Weekly sessions">
       <h2><span class="live" aria-hidden="true"></span>Weekly sessions</h2>
-      <div class="next-count" id="nextCount" hidden></div>
       <div class="next-row"><div class="next-day">Thu</div><div><b>18:30 – 21:30 · Level-wise courts</b><small>Swanlea School, E1 5DJ</small></div></div>
       <div class="next-row"><div class="next-day">Sat</div><div><b>13:00 – 16:00 · Train &amp; Play with Coach</b><small>Mulberry Sports &amp; Leisure Centre, E1 2JR</small></div></div>
       <a href="#games" class="btn btn-line-light">See all session details</a>

@@ -1160,15 +1160,16 @@ const kindOf = s => needsCheck(s) ? "games" : "coach";
 const kindLabel = (k, list) => { const ts=list.filter(x=>kindOf(x)===k).map(x=>x.title||"").filter(Boolean), top=ts.sort((a,b)=>ts.filter(t=>t===b).length-ts.filter(t=>t===a).length)[0];
   return k==="games" ? (list.filter(x=>kindOf(x)==="games").every(x=>new Date(x.date+"T12:00:00").getDay()===4) ? "🏸 Thursday games" : "🏸 Level-wise games") : `🎯 ${top && top.length<=28 ? top : "Coaching"}` };
 // who's booked on a games session, by court (first name and last initial)
-function whoPlaying(s){
-  if(kindOf(s)!=="games") return "";
+function whoPlaying(s, opt={}){
+  if(kindOf(s)!=="games" && !opt.any) return "";
   const bk=S.bookings.filter(b=>b.sessionId===s.id && holds(b)).sort((a,b)=>String(a.createdAt).localeCompare(b.createdAt));
   const wait=S.bookings.filter(b=>b.sessionId===s.id && b.status==="waitlist").length;
   if(!bk.length) return `<p class="muted who-empty" style="font-size:.85rem;margin:6px 4px 0">👥 No one's booked yet · be the first!</p>`;
   const short=n=>{ const t=String(n||"").replace(/\s*\(guest of[^)]*\)/i,"").trim().split(/\s+/); return esc(t[0]+(t.length>1?" "+t[t.length-1][0]+".":"")) };
-  return `<details class="whoplay" id="who-${esc(s.id)}"><summary>👥 Who's playing (${bk.length})${wait?` · ${wait} waiting`:""}</summary>
-    <div style="display:grid;gap:8px;margin-top:8px">${courtsOf(s).map(c=>{ const on=bk.filter(b=>b.court===c); if(!on.length) return "";
-      return `<div><span class="lbl">Court ${c} · ${esc(courtName(s,c))} ${courtChips(s,c)}</span><div class="cl-names" style="margin-top:4px">${on.map(b=>`<span class="cl-nm"><span>${short(b.name)}</span>${b.hostId?' <small class="muted">guest</small>':""}</span>`).join("")}</div></div>` }).join("")}</div></details>`;
+  const order=opt.court ? [opt.court, ...courtsOf(s).filter(c=>c!==opt.court)] : courtsOf(s);
+  return `<details class="whoplay" id="who-${esc(s.id)}${opt.court?"-pay":""}" ${opt.open?"open":""}><summary>👥 Who's playing (${bk.length})${wait?` · ${wait} waiting`:""}</summary>
+    <div style="display:grid;gap:8px;margin-top:8px">${order.map(c=>{ const on=bk.filter(b=>b.court===c); if(!on.length) return "";
+      return `<div><span class="lbl">Court ${c} · ${esc(courtName(s,c))} ${courtChips(s,c)}${opt.court===c?" · your court":""}</span><div class="cl-names" style="margin-top:4px">${on.map(b=>`<span class="cl-nm"><span>${short(b.name)}</span>${b.hostId?' <small class="muted">guest</small>':""}</span>`).join("")}</div></div>` }).join("")}</div></details>`;
 }
 function ticket(x, o){
   const v=venueOf(x), d=new Date(x.date+"T12:00:00"), fee=feeOf(x), k=kindOf(x), pct=o.places>0 ? Math.min(100, Math.round((o.places-Math.max(0,o.left))*100/o.places)) : 100;
@@ -2239,8 +2240,12 @@ function payStepPanel(g){
   return `<section class="panel paystep">
     <div><span class="lbl">Step 2 of 2</span><h2>💳 Pay to book your place${places>1?"s":""}</h2>
       <p class="muted">Your place${places>1?"s are":" is"} booked once you've paid and tapped <b>I've paid</b> below.</p></div>
-    <div style="display:grid;gap:8px">${g.rows.map(r=>`<div class="bk" style="gap:4px"><b>${esc(fmtLong(r.s.date))} · ${esc(r.s.start)}–${esc(r.s.end)}</b>
-      ${r.who.map(w=>`<span>${esc(w.label)}: Court ${w.court}${w.full?` <span class="chip st-waitlist">full · waiting list, nothing to pay</span>`:` · ${Number.isFinite(r.fee)&&r.fee>0?"£"+String(r.fee).replace(/\.00$/,""):esc(feeOf(r.s)||"")}`}</span>`).join("")}</div>`).join("")}</div>
+    <div style="display:grid;gap:8px">${g.rows.map(r=>{ const myC=r.who[0]?.court, cs=[...new Set(r.who.map(w=>w.court))];
+      return `<div class="bk" style="gap:6px"><b>${esc(fmtLong(r.s.date))} · ${esc(r.s.start)}–${esc(r.s.end)}</b>
+      ${r.who.map(w=>`<span>${esc(w.label)}: Court ${w.court}${w.full?` <span class="chip st-waitlist">full · waiting list, nothing to pay</span>`:` · ${Number.isFinite(r.fee)&&r.fee>0?"£"+String(r.fee).replace(/\.00$/,""):esc(feeOf(r.s)||"")}`}</span>`).join("")}
+      ${cs.map(c=>{ const taken=activeIn(r.s.id,c).length, left=Math.max(0,cap(r.s,c)-taken);
+        return `<span class="muted" style="font-size:.9rem">🎟️ Court ${c} · ${esc(courtName(r.s,c))}: <b>${taken} of ${cap(r.s,c)} spots taken · ${left} left</b></span>` }).join("")}
+      ${whoPlaying(r.s,{open:true, court:myC, any:true})}</div>` }).join("")}</div>
     <p style="font-size:1.15rem;margin:0"><b>Total to pay: ${amt}</b></p>
     <p class="muted" style="margin:0">Pay by bank transfer from your banking app, using this reference so we can match it.</p>
     <dl class="paybox">

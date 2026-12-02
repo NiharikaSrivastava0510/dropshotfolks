@@ -136,12 +136,13 @@ function toThumb(file){
 
 /* ---------- storage: shared db when available, this browser otherwise ---------- */
 const Store = {
-  mode:"local", db:null, listeners:{},
+  mode:"local", db:null, listeners:{}, ready:false,
   async init(){
-    if(!window.FIREBASE_CONFIG?.apiKey || PRACTICE) return;
+    if(!window.FIREBASE_CONFIG?.apiKey || PRACTICE){ this.ready=true; return }
     try{ firebase.initializeApp(window.FIREBASE_CONFIG); this.db=firebase.firestore(); this.mode="db"
       // local testing only: point at the Firebase emulators
       if(window.FIREBASE_EMULATOR){ firebase.auth().useEmulator("http://127.0.0.1:9099"); this.db.useEmulator("127.0.0.1",8080) } }catch(e){ console.error(e) }
+    this.ready=true;
   },
   listen(coll, cb){
     if(this.mode==="db"){
@@ -828,7 +829,8 @@ function render(){
   const ds_ = !rcOn && S.cdisplay && S.sessions.find(x=>x.id===S.cdisplay), cdOn = !!(ds_ && canRun(ds_));
   document.body.classList.toggle("reception-on", rcOn || cdOn);
   document.body.classList.toggle("display-on", cdOn);
-  $("#main").innerHTML = (Store.mode!=="db" && !LOCAL && !PRACTICE) ? setupPanel() : rcOn ? viewReception(rs) : cdOn ? viewCourtDisplay(ds_) : head + (views[tab]||viewBook)();
+  // while the page is still connecting, show Loading (not the "couldn't load" error)
+  $("#main").innerHTML = (Store.mode!=="db" && !LOCAL && !PRACTICE) ? (Store.ready || S.bootSlow ? setupPanel() : `<section class="panel"><div class="empty loading">Loading…</div></section>`) : rcOn ? viewReception(rs) : cdOn ? viewCourtDisplay(ds_) : head + (views[tab]||viewBook)();
   if(S.lastTab!==tab){ const m=$("#main"); m.classList.remove("swap"); void m.offsetWidth; m.classList.add("swap"); S.lastTab=tab }
   const nc=$("#nextup"); if(nc){ const h=S.loaded?nextChip():""; nc.innerHTML=h; nc.hidden=!h }
   tickCountdowns();
@@ -2545,7 +2547,7 @@ function tickCountdowns(){
   });
 }
 // stay up to date: reload when a newer version is published (not while typing)
-const APP_VERSION = (document.currentScript?.src.match(/[?&]v=(\d+)/)||[])[1] || "";
+const APP_VERSION = (document.currentScript?.src.match(/[?&]v=([\w.-]+)/)||[])[1] || "";
 async function checkVersion(){
   try{ const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"}); if(!r.ok) return; const {v}=await r.json();
     if(!v || !APP_VERSION || v===APP_VERSION) return;
@@ -2559,6 +2561,7 @@ setInterval(()=>{
 
 /* ---------- boot ---------- */
 render();
+setTimeout(()=>{ if(!Store.ready){ S.bootSlow=true; render() } }, 20000);   // only if connecting really failed
 (async()=>{
   await Store.init();
   if(Store.mode==="db"){

@@ -2152,7 +2152,7 @@ async function keepAwake(){ try{ if("wakeLock" in navigator && !wakeLock){ wakeL
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && S.tab==="ref" && S.unlock) keepAwake() });
 
 /* ---------- stay up to date: reload when a newer version is published ---------- */
-const APP_VERSION = (document.currentScript?.src.match(/[?&]v=(\d+)/)||[])[1] || "";
+const APP_VERSION = (document.currentScript?.src.match(/[?&]v=([\w.-]+)/)||[])[1] || "";
 async function checkVersion(){
   try{ const r=await fetch("/tourney/version.json?t="+Date.now(),{cache:"no-store"}); if(!r.ok) return; const {v}=await r.json();
     if(!v || !APP_VERSION || v===APP_VERSION) return;

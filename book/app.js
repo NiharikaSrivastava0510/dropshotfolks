@@ -1164,6 +1164,13 @@ function registerPanel(fixed){
 const kindOf = s => needsCheck(s) ? "games" : "coach";
 const kindLabel = (k, list) => { const ts=list.filter(x=>kindOf(x)===k).map(x=>x.title||"").filter(Boolean), top=ts.sort((a,b)=>ts.filter(t=>t===b).length-ts.filter(t=>t===a).length)[0];
   return k==="games" ? (list.filter(x=>kindOf(x)==="games").every(x=>new Date(x.date+"T12:00:00").getDay()===4) ? "🏸 Thursday games" : "🏸 Level-wise games") : `🎯 ${top && top.length<=28 ? top : "Coaching"}` };
+// faces of who's going, inside a session card (photos first); up to 5 faces then "+N"
+function faces(s){
+  const bk=S.bookings.filter(b=>b.sessionId===s.id && holds(b)).sort((a,b)=>String(a.createdAt).localeCompare(b.createdAt));
+  if(!bk.length) return `<span class="tix-faces tf-none">👋 Be the first to join</span>`;
+  const show=[...bk.filter(b=>S.photos[b.playerId]), ...bk.filter(b=>!S.photos[b.playerId])].slice(0,5);
+  return `<span class="tix-faces" title="${esc(bk.map(b=>shortName(b.name)).join(", "))}"><span class="stack">${show.map(b=>avatar(b.playerId,b.name,"face")).join("")}${bk.length>show.length?`<span class="av face more">+${bk.length-show.length}</span>`:""}</span><b>${bk.length} going</b></span>`;
+}
 // who's booked on a games session, by court (first name and last initial)
 function whoPlaying(s, opt={}){
   if(kindOf(s)!=="games" && !opt.any) return "";
@@ -1185,6 +1192,7 @@ function ticket(x, o){
       <span class="tix-top"><span class="tix-kind">${k==="games"?"🏸 Games":"🎯 Coaching"}</span>${fee?`<span class="tix-fee">${esc(fee)}</span>`:""}</span>
       <b class="tix-title">${esc(x.title||"Session")}</b>
       <span class="tix-meta"><span>🕒 ${esc(x.start)}–${esc(x.end)}</span>${v.venue?`<span>📍 ${esc(v.venue)}</span>`:""}</span>
+      ${faces(x)}
       <span class="tix-cap" title="${pct}% full"><i style="width:${pct}%"></i></span>
       <span class="tix-foot">${o.status}</span></span>
     <span class="tix-tick" aria-hidden="true"></span></label>`;
@@ -1232,7 +1240,7 @@ function guestBook(){
   const tot=picksTotal(picked);
   return `${ticker(ups)}<section class="panel bookhero"><div><span class="lbl">Book a session</span><h2>Pick your games 🏸</h2><p class="muted">Tap the sessions you'd like, then press Continue. ${ups.length} coming up.</p></div>
     ${ticketList(ups, x=>{ const places=courtsOf(x).reduce((t,c)=>t+cap(x,c),0), left=places-S.bookings.filter(b=>b.sessionId===x.id && ACTIVE.includes(b.status)).length;
-      return `<div class="tixwrap">${ticket(x,{checked:S.picks.has(x.id), places, left, status:`${placesNote(left)}${needsCheck(x)?`<span class="chip st-waitlist">Level check needed</span>`:`<span class="chip st-confirmed">All welcome · no level check</span>`}`})}${whoPlaying(x)}</div>` })}</section>
+      return ticket(x,{checked:S.picks.has(x.id), places, left, status:`${placesNote(left)}${needsCheck(x)?`<span class="chip st-waitlist">Level check needed</span>`:`<span class="chip st-confirmed">All welcome · no level check</span>`}`}) })}</section>
   <section class="panel bookbar ${n?"on":""}"><div class="bb-row"><div class="bb-info"><h3>${n?`${n} session${n>1?"s":""} picked${tot>0?` · <span class="bb-tot">£${tot.toFixed(2).replace(/\.00$/,"")}</span>`:""}`:"Pick your sessions"}</h3>
     ${n?pickChips(picked):`<p class="muted">Tap a session above to pick it.</p>`}</div>
     <div class="row"><button class="btn primary" data-gostep="account" ${n?"":"disabled"}>Continue →</button><button class="btn small ghost" data-gostep="account">I already have an account</button></div></div></section>`;
@@ -1275,7 +1283,7 @@ function viewBook(){
       const status = myB ? `<span class="chip st-confirmed">✓ Booked</span> Court ${esc(myB.court)} ${stChip(myB.status)}`
         : closed ? `<span class="chip st-waitlist">${s.cancelled?"Cancelled":noCourt?`Not running for ${esc(lv.code)} players`:"Booking closed"}</span>`
         : `${placesNote(left)} <span class="muted">· Court ${ct} · ${esc(courtName(s,ct))}</span>`;
-      return `<div class="tixwrap">${ticket(s,{checked:!!myB||(!closed&&S.picks.has(s.id)), disabled:!!myB||closed, places:ct?cap(s,ct):1, left:ct?left:0, status})}${whoPlaying(s)}</div>` })}
+      return ticket(s,{checked:!!myB||(!closed&&S.picks.has(s.id)), disabled:!!myB||closed, places:ct?cap(s,ct):1, left:ct?left:0, status}) })}
   </section>
   <section class="panel">
     <div><h2>Bring a friend</h2><p class="muted">Bring up to ${MAX_GUESTS} friends. Add each friend's name and the level they play. They go on the court for their level and are added to every session you tick above. Already booked? Add friends from <a href="#" data-go="mine">My bookings</a>.</p></div>

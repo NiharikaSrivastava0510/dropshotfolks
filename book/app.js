@@ -245,8 +245,10 @@ function rotInfo(s){
 // a court's rotation is only the people who have checked in at reception, in the order they arrived
 const ciStarted = s => S.bookings.some(b=>b.sessionId===s.id && ACTIVE.includes(b.status) && b.checkedIn);
 const courtBooked = (s,c) => S.bookings.filter(b=>b.sessionId===s.id && b.court===c && ACTIVE.includes(b.status)).sort((a,b)=>String(a.name).localeCompare(b.name));
+// a player moved mid-game finishes that game first (joinAfter = the game on their old court)
+const stillFinishing = (s,b) => { const j=b.joinAfter; return !!(j && j.c!==b.court && Number.isInteger(j.gi) && !scoreOf(s,j.c,j.gi)) };
 function courtRoster(s,c){
-  return S.bookings.filter(b=>b.sessionId===s.id && b.court===c && ACTIVE.includes(b.status) && !b.absent && b.checkedIn && !b.outAt)
+  return S.bookings.filter(b=>b.sessionId===s.id && b.court===c && ACTIVE.includes(b.status) && !b.absent && b.checkedIn && !b.outAt && !stillFinishing(s,b))
     .sort((a,b)=>String(a.inAt||"~").localeCompare(String(b.inAt||"~")) || String(a.createdAt).localeCompare(b.createdAt)) }
 function schedule(ids,total,mate=mates){
   const n=ids.length; if(n<4) return [];
@@ -333,7 +335,7 @@ function smartSchedule(ids, total, opt={}){
    night is planned from there, so late arrivals and people leaving are handled. Deterministic: every phone agrees. */
 function rotate(ids, total, opt={}){
   const n=ids.length; if(n<4) return [];
-  const G=opt.gender||{}, style=opt.style||"any", pairs=opt.pairs||[], fixed=opt.fixed||{}, prior=opt.prior||{};
+  const G=opt.gender||{}, style=opt.style||"any", pairs=opt.pairs||[], fixed=opt.fixed||{}, prior=opt.prior||{}, nb=opt.notBefore||{};
   const key=(a,b)=>a<b?a+"|"+b:b+"|"+a, played={}, last={}, prev={}, pc={}, oc={}, tc={}, pl={}, qc={}, mc={}, qk=q=>[...q].sort().join("|"), mk=o=>o.map(t=>[...t].sort().join("+")).sort().join("v");
   ids.forEach(i=>{played[i]=prior[i]||0;last[i]=-9;prev[i]=-9});   // games already played on another court count too
   const quads=[]; for(let a=0;a<n;a++) for(let b=a+1;b<n;b++) for(let c=b+1;c<n;c++) for(let d=c+1;d<n;d++) quads.push([ids[a],ids[b],ids[c],ids[d]]);
@@ -352,18 +354,19 @@ function rotate(ids, total, opt={}){
     if(f){ record(f.teams,g); out.push({teams:f.teams, sit:ids.filter(i=>!f.teams.flat().includes(i)), ...(f.edited?{edited:true}:{})}); continue }
     const gn=g+1, partnerOf={};
     pairs.filter(p=>ids.includes(p.a)&&ids.includes(p.b)&&(!p.from||gn>=p.from)&&(!p.to||gn<=p.to)).forEach(p=>{ if(!partnerOf[p.a]&&!partnerOf[p.b]){ partnerOf[p.a]=p.b; partnerOf[p.b]=p.a } });
-    const minP=Math.min(...ids.map(i=>played[i]));
+    const ok=i=>!(nb[i]>g), minP=Math.min(...ids.filter(ok).map(i=>played[i]));
     // a pair "still has someone new to partner" if either player hasn't partnered someone else on the court as often
     const fresh=(a,b)=>{ const k=pc[key(a,b)]||0; return ids.some(x=>x!==a&&x!==b&&!partnerOf[a]&&(pc[key(a,x)]||0)<k) || ids.some(x=>x!==a&&x!==b&&!partnerOf[b]&&(pc[key(b,x)]||0)<k) };
     let best=null, bs=Infinity;
     for(const q of quads){
       if(q.some(i=>partnerOf[i] && !q.includes(partnerOf[i]))) continue;
+      if(!q.every(ok)) continue;                                   // moved here mid-session: not before their first game here
       let sc=0;
       q.forEach(i=>{ sc += (played[i]-minP)*30000;               // equal games
         if(last[i]===g-1) sc += 150;                               // back to back
         if(last[i]===g-1 && prev[i]===g-2) sc += 100000;           // never three in a row (comes first of all)
         if(last[i]===g-2 && prev[i]===g-3) sc += 3000 });          // after two in a row, sit out two games
-      ids.forEach(i=>{ if(!q.includes(i)){ const rest=g-1-last[i]; if(rest>=2) sc += 200*(rest-1) } });   // sitting out too long
+      ids.forEach(i=>{ if(!q.includes(i) && ok(i)){ const rest=g-1-last[i]; if(rest>=2) sc += 200*(rest-1) } });   // sitting out too long
       sc += 2500*(qc[qk(q)]||0);                                   // always a new group of four
       { let sp=0; for(let x=0;x<4;x++) for(let y=x+1;y<4;y++){ const k=tc[key(q[x],q[y])]||0; sp += 400*k*k } sc += Math.min(sp, 25000) }   // spread people out: the same faces shouldn't keep sharing a court
       const [a,b,c,d]=q;
@@ -378,7 +381,7 @@ function rotate(ids, total, opt={}){
         if(t<bs){ bs=t; best=o }
       }
     }
-    if(!best){ const f4=[...ids].sort((x,y)=>played[x]-played[y]||last[x]-last[y]).slice(0,4); best=[[f4[0],f4[1]],[f4[2],f4[3]]] }
+    if(!best){ let f4=[...ids].filter(ok).sort((x,y)=>played[x]-played[y]||last[x]-last[y]).slice(0,4); if(f4.length<4) f4=[...ids].sort((x,y)=>played[x]-played[y]||last[x]-last[y]).slice(0,4); best=[[f4[0],f4[1]],[f4[2],f4[3]]] }
     record(best,g); out.push({teams:best, sit:ids.filter(i=>!best.flat().includes(i))});
   }
   return out;
@@ -392,13 +395,17 @@ function basePlan(s,c){
   // games already played (scored) or edited by the organiser stay as they are
   // games move on when a score is saved, so a fast court must never run out: always plan at least 6 games past the last score
   const scored=Object.keys(s.scores?.[c]||{}).map(Number).filter(i=>scoreOf(s,c,i)), total=s.rotMode==="clock" ? r.total : Math.max(r.total, (scored.length?Math.max(...scored):-1)+7);
-  const fixed={};
+  const fixed={}, here=new Set(S.bookings.filter(b=>b.sessionId===s.id && ACTIVE.includes(b.status) && b.checkedIn && !b.outAt).map(b=>b.playerId));
   for(let i=0;i<total;i++){ const sc=scoreOf(s,c,i), o=ov[i];
     if(sc) fixed[i]={teams:[sc.a,sc.b]};
-    else if(Array.isArray(o) && o.length===4 && new Set(o).size===4 && o.every(id=>ids.includes(id))) fixed[i]={teams:[[o[0],o[1]],[o[2],o[3]]], edited:true} }
+    else if(Array.isArray(o) && o.length===4 && new Set(o).size===4 && o.every(id=>ids.includes(id) || here.has(id))) fixed[i]={teams:[[o[0],o[1]],[o[2],o[3]]], edited:true} }
+  // moved here mid-session: from the first game on this court that starts after their old game ended
+  const notBefore={}; roster.forEach(b=>{ const j=b.joinAfter, x=j && scoreOf(s,j.c,j.gi); if(!x || j.c===c) return;
+    const end=Date.parse(x.at)||0, started=Object.keys(s.scores?.[c]||{}).map(Number).filter(i=>{ const y=scoreOf(s,c,i); return y && Date.parse(y.at)<=end }).length;
+    notBefore[b.playerId]=started+1 });
   const prior={}; Object.entries(s.scores||{}).forEach(([cc,gs])=>{ if(Number(cc)===c) return; Object.keys(gs||{}).forEach(i=>{ const x=scoreOf(s,Number(cc),Number(i)); if(x) [...x.a,...x.b].forEach(id=>{ if(ids.includes(id)) prior[id]=(prior[id]||0)+1 }) }) });
-  const ck=JSON.stringify([ids,total,style,pairs,gender,fixed,prior]);
-  const games = planCache.get(ck) || (planCache.size>200 && planCache.clear(), planCache.set(ck, rotate(ids, total, {gender, style, pairs, fixed, prior})).get(ck));
+  const ck=JSON.stringify([ids,total,style,pairs,gender,fixed,prior,notBefore]);
+  const games = planCache.get(ck) || (planCache.size>200 && planCache.clear(), planCache.set(ck, rotate(ids, total, {gender, style, pairs, fixed, prior, notBefore})).get(ck));
   return {roster, r, games, names:Object.fromEntries(roster.map(b=>[b.playerId,b.name]))} }
 
 /* ---------- mixed courts at the end of the night ----------
@@ -825,7 +832,7 @@ function waitList(sit,games,gi,names,nm,mp){
     for(let j=gi+1;j<games.length;j++) if(games[j].teams.flat().includes(id)) return {k:j-gi, t:j-gi===1?"Next game":`In ${j-gi} games`}; return {k:99, t:"Waiting"} };
   const q=sit.map(id=>({id,...when(id)})).sort((a,b)=>a.k-b.k);
   const first=q[0]?.k;
-  return `<div class="cd-rest cd-wait"><span class="lbl">⏳ Waiting list · grab water &amp; make friends 💛</span><ol class="cd-wait-list">${q.map((x,i)=>`<li class="${(mixNext?false:x.k===1)?"soon":""}"><b class="n">${i+1}</b><span class="who">${nm(names,x.id)}</span><span class="when">${x.t}</span></li>`).join("")}</ol></div>`;
+  return `<div class="cd-rest cd-wait"><span class="lbl">⏳ Waiting list · grab water &amp; make friends 💛</span><ol class="cd-wait-list">${q.map((x,i)=>`<li class="${(mixNext?false:x.k===1)?"soon":""}"><b class="n">${i+1}</b><span class="wl-who">${nm(names,x.id)}</span><span class="when">${x.t}</span></li>`).join("")}</ol></div>`;
 }
 // organiser tools on the court display stay hidden until the PIN or host code is entered (3 minutes)
 const CD_ADMIN_MS = 180000;
@@ -994,22 +1001,33 @@ function render(){
   checkAlerts();
 }
 // a pretend session happening now: 2 courts, 16 pretend players, nobody checked in yet
+// practice night like a real Thursday: 4 courts by level, 25 pretend players, mixing at the end of the night
+const PRACTICE_PEOPLE = [[1,"E","Alex Green"],[1,"D-","Bea Khan"],[1,"E","Chris Doe"],[1,"D-","Dina Patel"],[1,"E","Eli Brown"],[1,"D-","Fay Ahmed"],
+  [2,"D+","Gus Lee"],[2,"D+","Hana Okoro"],[2,"D+","Ivan Silva"],[2,"D+","Jade Wu"],[2,"D+","Kofi Mensah"],[2,"D+","Lena Novak"],[2,"D+","Max Rossi"],
+  [3,"C-","Nia Clarke"],[3,"C-","Omar Aziz"],[3,"C-","Priya Shah"],[3,"C-","Raj Mehta"],[3,"C-","Sara Lund"],[3,"C-","Tom Reid"],[3,"C-","Uma Bose"],
+  [4,"C+","Vic Hale"],[4,"C+","Wen Li"],[4,"C+","Xavi Ruiz"],[4,"C+","Yara Haddad"],[4,"C+","Zack Owen"]];
 function seedPractice(force){
-  const d=new Date(), pad=n=>String(n).padStart(2,"0"), today=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-  if(!force && ls.get("dsf:sessions",{}).practice?.date===today) return;
-  const st=new Date(d.getTime()-10*60e3), en=new Date(Math.min(d.getTime()+150*60e3, new Date(today+"T23:59:00").getTime()));
-  ls.set("dsf:sessions",{practice:{date:today,start:`${pad(st.getHours())}:${pad(st.getMinutes())}`,end:`${pad(en.getHours())}:${pad(en.getMinutes())}`,title:"Practice night",venue:"Practice hall",
-    gameMins:10,rotMode:"score",open:true,courts:{1:{label:"Court 1",levels:["D-","D+"]},2:{label:"Court 2",levels:["C-","C+"]}},capacity:{1:8,2:8,3:0,4:0}}});
-  const names=["Alex Green","Bea Khan","Chris Doe","Dina Patel","Eli Brown","Fay Ahmed","Gus Lee","Hana Okoro","Ivan Silva","Jade Wu","Kofi Mensah","Lena Novak","Max Rossi","Nia Clarke","Omar Aziz","Priya Shah"];
+  const d=new Date(), pad=n=>String(n).padStart(2,"0"), today=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`, hm=t=>`${pad(t.getHours())}:${pad(t.getMinutes())}`;
+  if(!force && ls.get("dsf:sessions",{}).practice?.date===today && ls.get("dsf:sessions",{}).practice?.v===2) return;
+  const st=new Date(d.getTime()-10*60e3), en=new Date(Math.min(d.getTime()+170*60e3, new Date(today+"T23:59:00").getTime()));
+  const mf=new Date(st.getTime()+120*60e3), mt=new Date(mf.getTime()+48*60e3);
+  ls.set("dsf:sessions",{practice:{v:2,date:today,start:hm(st),end:hm(en),title:"Practice Thursday",venue:"Practice hall",gameMins:10,rotMode:"score",open:true,
+    courts:{1:{label:"Lower Intermediate",levels:["E","D-"]},2:{label:"Intermediate",levels:["D+"]},3:{label:"Mid Intermediate",levels:["C-"]},4:{label:"High Intermediate (upper)",levels:["C+"]}},
+    capacity:{1:7,2:7,3:7,4:7}, mix:{on:true, from:hm(mf), to:hm(mt<en?mt:en)}}});
   const players={}, bookings={};
-  names.forEach((n,i)=>{ const id="pp"+(i+1), court=i<8?1:2, level=court===1?(i%2?"D+":"D-"):(i%2?"C+":"C-");
-    players[id]={name:n,email:"",level,gender:i%2?"F":"M"};
-    bookings["pb"+(i+1)]={sessionId:"practice",playerId:id,name:n,level,court,status:"confirmed",gender:i%2?"F":"M",ref:"PRACTICE",createdAt:new Date(d.getTime()-(20-i)*60e3).toISOString(),log:[]} });
+  PRACTICE_PEOPLE.forEach(([court,level,n],i)=>{ const id="pp"+(i+1), g=i%3===1?"F":"M";
+    players[id]={name:n,email:"",level,gender:g};
+    bookings["pb"+(i+1)]={sessionId:"practice",playerId:id,name:n,level,court,status:"confirmed",gender:g,ref:"PRACTICE",createdAt:new Date(d.getTime()-(30-i)*60e3).toISOString(),log:[]} });
   ls.set("dsf:players",players); ls.set("dsf:bookings",bookings); ls.set("dsf:reception",null); ls.set("dsf:cdisplay",null);
 }
+
 function modeBanner(){
-  if(PRACTICE && S.loaded) return `<div class="banner warn"><div class="grow"><b>🧪 Practice mode.</b> A pretend session with 16 pretend players, happening now. Nothing here is real or saved to the club: try reception, the court display, scores and the rotation.
-    <br><span style="font-size:.88rem"><b>Court 1:</b> Alex Green, Bea Khan, Chris Doe, Dina Patel, Eli Brown, Fay Ahmed, Gus Lee, Hana Okoro · <b>Court 2:</b> Ivan Silva, Jade Wu, Kofi Mensah, Lena Novak, Max Rossi, Nia Clarke, Omar Aziz, Priya Shah. On the reception screen, type 2 letters of a name (e.g. "al") to find it.</span></div><span class="row"><button class="btn small" data-practicereset="1">↺ Start again</button><a class="btn small ghost" href="./">Leave practice</a></span></div>`;
+  if(PRACTICE && S.loaded){ const ps=S.sessions.find(x=>x.id==="practice"), mx=ps&&mixOf(ps), here=S.bookings.filter(b=>b.sessionId==="practice"&&b.checkedIn&&!b.outAt).length;
+    const byC=[1,2,3,4].map(c=>{ const xs=S.bookings.filter(b=>b.sessionId==="practice"&&b.court===c&&ACTIVE.includes(b.status)); return xs.length?`<b>Court ${c}:</b> ${xs.map(b=>esc(b.name)).join(", ")}`:"" }).filter(Boolean).join(" · ");
+    return `<div class="banner warn"><div class="grow"><b>🧪 Practice Thursday.</b> A pretend session like tomorrow's: 4 courts, ${PRACTICE_PEOPLE.length} pretend players, games move on when you save a score${mx?`, and <b>mixing from ${esc(mx.from)} to ${esc(mx.to)}</b>`:""}. Nothing here is real or saved to the club. ${here} checked in.
+    <br><span style="font-size:.85rem">${byC}. On the reception screen, type 2 letters of a name (e.g. "al").</span>
+    <br><span style="font-size:.85rem">Tip: open the court display in one tab and reception in another tab of this browser; they keep in step.</span></div>
+    <span class="row" style="flex-wrap:wrap;gap:6px"><button class="btn small" data-practiceallin="1">✅ Check everyone in</button><button class="btn small" data-practicemix="1">⏩ Start the 8:30 mixing now</button><button class="btn small" data-practicereset="1">↺ Start again</button><a class="btn small ghost" href="./">Leave practice</a></span></div>` }
   if(Store.mode==="db" || !S.loaded) return "";
   return `<div class="banner warn"><div class="grow"><b>Preview mode.</b> Bookings are saved in this browser only. Add the Firebase settings to firebase-config.js to share bookings between players.</div></div>`;
 }
@@ -2623,6 +2641,9 @@ document.addEventListener("click", async e=>{
   if(ds.rcall){ if(ds.rcall==="0"){ S.rcAll=null; render(); return }
     const pin=prompt("Receptionist: enter the PIN to show everyone's names"); if(pin==null) return; if(!await rcPinOk(pin,S.reception)){ toast(RC_HELP); return }
     S.rcAll=Date.now()+3*60e3; render(); toast("Names shown for 3 minutes"); clearTimeout(S.rcAllT); S.rcAllT=setTimeout(()=>{ S.rcAll=null; render() },3*60e3+500); return }
+  if(ds.practiceallin && PRACTICE){ const now=Date.now(); let k=0; for(const b of S.bookings.filter(x=>x.sessionId==="practice"&&!x.checkedIn&&ACTIVE.includes(x.status))){ const {id,...v}=b; await Store.set("bookings",id,{...v,checkedIn:true,inAt:new Date(now-(60-k++)*20e3).toISOString()}) } toast("Everyone's checked in"); return }
+  if(ds.practicemix && PRACTICE){ const ps=S.sessions.find(x=>x.id==="practice"); if(!ps) return; const pad=n=>String(n).padStart(2,"0"), hm=t=>`${pad(t.getHours())}:${pad(t.getMinutes())}`, now=new Date();
+    const to=new Date(Math.min(now.getTime()+48*60e3, sessEnd(ps).getTime()-60e3)); const {id,...v}=ps; await Store.set("sessions",id,{...v, mix:{on:true, from:hm(now), to:hm(to)}}); toast(`Mixing from now until ${hm(to)}`); return }
   if(ds.practicereset && PRACTICE){ arm(t,"Tap again to start again",()=>{ seedPractice(true); location.reload() }); return }
   if(ds.cdadmin){ const pin=prompt("Organiser or host: enter the PIN or host code"); if(pin==null) return; if(!await anyPinOk(pin,S.cdisplay)){ toast(PIN_HELP); return }
     S.cdAdminUntil=Date.now()+CD_ADMIN_MS; render(); clearTimeout(S.cdAdminT); S.cdAdminT=setTimeout(()=>{ S.cdAdminUntil=0; render() }, CD_ADMIN_MS+500); return }
@@ -2786,15 +2807,19 @@ document.addEventListener("change", async e=>{
     // moving someone mid-session: lock the game on now on both courts first, so only the later games change
     const s=b && S.sessions.find(x=>x.id===b.sessionId);
     if(s && S.isAdmin && rotInfo(s).on && b.court!==n){
-      const rot={...(s.rot||{})}; let locked=0;
+      // the games on now on both courts stay exactly as they are (the moved player finishes theirs);
+      // the moved player joins the new court's rotation from the first game that starts after their game ends
+      const rot={...(s.rot||{})}; let locked=0, joinAfter=null;
       for(const c of [b.court,n]){ const {games,r}=courtPlan(s,c); if(!games.length) continue; const {cur}=courtNow(s,c,games,r), g=games[cur];
-        if(!g || scoreOf(s,c,cur) || g.edited) continue;
-        if(c===b.court && g.teams.flat().includes(b.playerId) && !confirm(`${b.name} is playing the game on now on Court ${c}. Move them anyway? That game will be re-planned without them.`)){ t.value=String(b.court); return }
-        if(c===b.court && g.teams.flat().includes(b.playerId)) continue;
+        if(!g || scoreOf(s,c,cur)) continue;
+        if(c===b.court && g.teams.flat().includes(b.playerId)) joinAfter={c, gi:cur};
+        if(g.edited || g.mix) continue;
         rot[c]={...(rot[c]||{}), [cur]:g.teams.flat()}; locked++ }
       if(locked){ const {id,...body}=s; await save("sessions",id,{...body, rot}); s.rot=rot }
+      await setBooking(t.dataset.court,{court:n, joinAfter},`Moved to Court ${n} by the organiser.${joinAfter?` Finishing their game on Court ${joinAfter.c} first.`:""}`,
+        joinAfter?`Moved to Court ${n}. ${shortName(b.name)} finishes this game on Court ${joinAfter.c}, then joins Court ${n}`:`Moved to Court ${n}`); return
     }
-    setBooking(t.dataset.court,{court:n},`Moved to Court ${n} by the organiser.`,`Moved to Court ${n}`); return }
+    setBooking(t.dataset.court,{court:n, joinAfter:null},`Moved to Court ${n} by the organiser.`,`Moved to Court ${n}`); return }
   if(t.dataset.gamemins){ const s=S.sessions.find(x=>x.id===t.dataset.gamemins); const {id,...body}=s; save("sessions",id,{...body,gameMins:Number(t.value)},"Game length updated"); return }
 });
 document.addEventListener("submit", async e=>{
@@ -2870,6 +2895,8 @@ setInterval(()=>{
   if(S.loaded && liveKey()!==S.liveKey) render();
 },1000);
 
+// practice mode: another tab of this browser changed something, so refresh this one too
+if(PRACTICE) addEventListener("storage", e=>{ const m=/^practice:dsf:(\w+)$/.exec(e.key||""); if(!m || !Store.listeners[m[1]]) return; Store.listeners[m[1]].forEach(f=>f(Store._local(m[1]))) });
 /* ---------- boot ---------- */
 render();
 setTimeout(()=>{ if(!Store.ready){ S.bootSlow=true; render() } }, 20000);   // only if connecting really failed

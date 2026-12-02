@@ -967,7 +967,7 @@ function viewCourt(){
 /* ---------- rendering ---------- */
 function render(){
   // keep what people are typing when live data redraws the page
-  const keep={}; document.querySelectorAll("#main input[id], #main select[id], #main textarea[id]").forEach(el=>{ if(el.type!=="file") keep[el.id]= (el.type==="checkbox"||el.type==="radio") ? {c:el.checked} : {v:el.value} });
+  const keep={}; document.querySelectorAll("#main input[id], #main select[id], #main textarea[id]").forEach(el=>{ if(el.type!=="file" && !el.dataset.pick) keep[el.id]= (el.type==="checkbox"||el.type==="radio") ? {c:el.checked} : {v:el.value} });
   const focusId=document.activeElement?.id;
   const openD=new Set([...document.querySelectorAll("#main details[id][open]")].map(d=>d.id));
   const shut=new Set([...document.querySelectorAll("#main details[id]:not([open])")].map(d=>d.id));
@@ -1327,7 +1327,7 @@ function viewBook(){
   const ups = upcoming(), lv = lvByCode(p.level);
   const bookable = sid => { const x=ups.find(y=>y.id===sid); return x && x.open!==false && courtFor(x,lv.code) && !S.bookings.some(b=>b.sessionId===sid && b.playerId===p.id && b.status!=="cancelled") };
   [...S.picks].forEach(id=>{ if(!bookable(id)) S.picks.delete(id) });
-  const nPick = S.picks.size;
+  const nPick = S.picks.size; if(!nPick) S.multi=false;
   if(S.needPhoto && !S.photos[p.id]) return photoStepPanel(p);
   if(S.payStep) return payStepPanel(S.payStep);
   let html = "";
@@ -1354,7 +1354,8 @@ function viewBook(){
       </div>
     </details>
   </section>
-  <section class="panel bookbar ${nPick?"on":""}">
+  ${nPick===1 && !S.multi ? sessSheet([...S.picks][0], p) : ""}
+  <section class="panel bookbar ${nPick>1||(nPick&&S.multi)?"on":""}">
     <div class="row" style="justify-content:space-between"><div><h3>${nPick?`${nPick} session${nPick>1?"s":""} picked`:"Ready to book?"}</h3>${pickChips([...S.picks].map(id=>ups.find(x=>x.id===id)).filter(Boolean))}<p class="muted">${nPick?"Your place isn't held until you press Book. ":"Tick the sessions you want above. "}${(()=>{ const ps=[...S.picks].map(id=>ups.find(x=>x.id===id)).filter(Boolean), tot=ps.reduce((a,x)=>a+(feeNum(x)||0),0);
       return nPick && tot>0 ? `£${tot.toFixed(2).replace(/\.00$/,"")} per person in total. ` : S.cfg.price?`${esc(money(S.cfg.price))} per person per session${ups.some(x=>x.price)?", unless a session shows its own fee":""}. `:"" })()}You'll see how to pay on the next step.</p></div>
     <button class="btn primary" id="bookSel" ${nPick?"":"disabled"}>${nPick?`Book ${nPick} session${nPick>1?"s":""}`:"Book selected sessions"}${S.guests.length?` + ${S.guests.length} guest${S.guests.length>1?"s":""}`:""}</button></div>
@@ -2313,6 +2314,27 @@ function profileBanner(){
   return `<div class="banner warn profile-nag"><div class="row" style="gap:12px;align-items:center;flex-wrap:nowrap">${avatar(p.id,p.name,"lg")}<div class="grow"><b>📸 Complete your profile</b><br><span style="font-size:.9rem">Add a photo so players know who's who on court. Others see it with your first name and last initial (${esc(shortName(p.name))}). You'll need it to book.</span></div></div>
     <label class="btn small primary" for="photoNag">📷 Add photo</label><input id="photoNag" type="file" accept="image/*" hidden></div>`;
 }
+// one session picked: it opens as a card with who's playing and a Book button (the bottom bar is for 2 or more)
+function sessSheet(sid, p){
+  const s=S.sessions.find(x=>x.id===sid); if(!s) return "";
+  const lv=lvByCode(p.level), ct=courtFor(s,lv?.code), left=ct ? Math.max(0,cap(s,ct)-activeIn(s.id,ct).length) : 0, fee=feeOf(s), people=1+S.guests.length;
+  const total=Number.isFinite(feeNum(s))&&feeNum(s)>0 ? "£"+(feeNum(s)*people).toFixed(2).replace(/\.00$/,"") : "";
+  return `<div class="sheet-bg" data-sheetclose="${esc(sid)}" aria-hidden="true"></div>
+  <section class="sess-sheet" role="dialog" aria-modal="true" aria-label="${esc(s.title||"Session")}">
+    <button type="button" class="sheet-x" data-sheetclose="${esc(sid)}" aria-label="Close">✕</button>
+    <div class="tix-cover sheet-cover">${picImg(s)}<span class="tix-cover-kind">${kindOf(s)==="games"?"🏸 Games":"🎯 Coaching"}</span>${fee?`<span class="tix-cover-fee">${esc(fee)}</span>`:""}</div>
+    <div class="sheet-body">
+      <span class="lbl">${esc(fmtLong(s.date))}</span>
+      <h2>${esc(s.title||"Session")}</h2>
+      <p class="muted" style="margin:0">🕒 ${esc(s.start)}–${esc(s.end)}${venueOf(s).venue?` · 📍 ${esc(venueOf(s).venue)}`:""}</p>
+      ${ct?`<p style="margin:0"><b>Your court: Court ${ct} · ${esc(courtName(s,ct))}</b> · ${left>0?`<span class="${left<=2?"hot":""}">${left} spot${left===1?"":"s"} left</span>`:`<span class="chip st-waitlist">full · waiting list</span>`}</p>`:""}
+      ${faces(s)}
+      ${whoPlaying(s,{open:true, court:ct, any:true})}
+      <div class="row sheet-actions"><button type="button" class="btn primary big" data-booksingle="1">${left>0||!ct?`Book a spot${total?` · ${total}`:""}`:"Join the waiting list"}${S.guests.length?` (you + ${S.guests.length})`:""}</button>
+        <button type="button" class="btn ghost" data-sheetmore="1">＋ Pick more sessions</button></div>
+    </div>
+  </section>`;
+}
 // before booking: everyone adds a photo, so players recognise each other on court and in the lists
 function photoStepPanel(p){
   return `<section class="panel paystep"><div><span class="lbl">Step 1 of 2</span><h2>📸 Add your photo to book</h2>
@@ -2385,7 +2407,7 @@ async function bookSelected(opt={}){
     }
   }
   if(opt.ids && !opt.fromBook){ toast(lines.join(" · ").replace(/<[^>]+>/g,"")||"Done"); if(ok){ burst(); sfx("match") } render(); return }
-  S.guests=[]; S.gq={}; S.picks.clear(); savePicks();
+  S.guests=[]; S.gq={}; S.picks.clear(); S.multi=false; savePicks();
   S.result={ok, title: ok?(opt.paid?"You're booked in 🎉 The organiser will confirm once your payment arrives.":"You're booked in. Pay to confirm your places."):"Booking done, with some notes:", lines};
   if(ok){ burst(); sfx("match") }
   render(); window.scrollTo({top:0,behavior:"smooth"});
@@ -2449,7 +2471,9 @@ document.addEventListener("click", async e=>{
   if(ds.go){ e.preventDefault(); S.tab=ds.go; render(); window.scrollTo({top:0}); return }
   if(ds.golive){ e.preventDefault(); S.liveSess=ds.golive; S.tab="live"; render(); window.scrollTo({top:0}); return }
   if(ds.live){ S.liveSess=ds.live; render(); return }
-  if(t.id==="bookSel"){ if(!S.photos[S.me] && (Store.mode==="db" || PRACTICE)){ S.needPhoto=true; render(); window.scrollTo({top:0,behavior:"smooth"}); return }   // a photo first, so people know who's who on court
+  if(ds.sheetclose){ S.picks.delete(ds.sheetclose); savePicks(); S.multi=false; render(); return }
+  if(ds.sheetmore){ S.multi=true; render(); return }
+  if(t.id==="bookSel" || ds.booksingle){ if(!S.photos[S.me] && (Store.mode==="db" || PRACTICE)){ S.needPhoto=true; render(); window.scrollTo({top:0,behavior:"smooth"}); return }   // a photo first, so people know who's who on court
     const plan=bookPlan(); if(!plan) return;
     if(plan.total>0){ S.payStep=plan; render(); window.scrollTo({top:0,behavior:"smooth"}); return }   // pay first, then book
     t.disabled=true; await bookSelected(); t.disabled=false; return }
@@ -2895,6 +2919,7 @@ setInterval(()=>{
   if(S.loaded && liveKey()!==S.liveKey) render();
 },1000);
 
+addEventListener("keydown", e=>{ if(e.key==="Escape" && document.querySelector(".sess-sheet")){ const id=document.querySelector(".sess-sheet [data-sheetclose]")?.dataset.sheetclose; if(id){ S.picks.delete(id); savePicks(); render() } } });
 // practice mode: another tab of this browser changed something, so refresh this one too
 if(PRACTICE) addEventListener("storage", e=>{ const m=/^practice:dsf:(\w+)$/.exec(e.key||""); if(!m || !Store.listeners[m[1]]) return; Store.listeners[m[1]].forEach(f=>f(Store._local(m[1]))) });
 /* ---------- boot ---------- */

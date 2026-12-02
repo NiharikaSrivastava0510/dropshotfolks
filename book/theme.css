@@ -452,3 +452,17 @@ input[type=range]{accent-color:var(--accent,#7A1E2C);padding:0;border:0}
 /* the session someone tapped on the homepage */
 .tix.picked-flash{animation:pickedFlash 1.6s ease-out 2}
 @keyframes pickedFlash{0%{box-shadow:5px 5px 0 var(--stk),0 0 0 0 rgba(227,168,43,.9)}100%{box-shadow:5px 5px 0 var(--stk),0 0 0 18px rgba(227,168,43,0)}}
+/* one session picked: it opens as a card */
+.sheet-bg{position:fixed;inset:0;z-index:60;background:color-mix(in srgb,#3E0C14 55%,transparent);backdrop-filter:blur(2px);animation:sheetFade .2s ease-out}
+.sess-sheet{position:fixed;z-index:61;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 24px));max-height:calc(100svh - 32px);overflow:auto;background:var(--surface);border:2.5px solid var(--stk);border-radius:24px;box-shadow:8px 8px 0 var(--stk);animation:sheetPop .28s cubic-bezier(.2,.9,.3,1.2)}
+.sess-sheet .sheet-cover{height:190px;border-bottom:2.5px solid var(--stk)}
+.sheet-body{display:grid;gap:10px;padding:16px 18px 18px}
+.sheet-body h2{font-size:1.5rem}
+.sheet-body .hot{color:var(--bad,#8E1F2A);font-weight:800}
+.sheet-x{position:absolute;top:10px;right:10px;z-index:3;width:38px;height:38px;border-radius:50%;border:2px solid var(--stk);background:var(--surface);color:var(--ink);font-weight:800;font-size:1rem;cursor:pointer;box-shadow:2px 2px 0 var(--stk)}
+.sheet-actions{gap:10px;flex-wrap:wrap;margin-top:4px}
+.sheet-actions .btn.big{font-size:1.1rem;padding:.8rem 1.4rem;flex:1 1 220px;justify-content:center}
+@keyframes sheetPop{from{opacity:0;transform:translate(-50%,-46%) scale(.96)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes sheetFade{from{opacity:0}to{opacity:1}}
+@media (max-width:560px){.sess-sheet{top:auto;bottom:0;transform:translateX(-50%);border-radius:24px 24px 0 0;max-height:88svh;animation:none}}
+.sheet-actions{position:sticky;bottom:-18px;background:var(--surface);padding:10px 0 4px;margin-bottom:-4px;z-index:2;box-shadow:0 -10px 14px -10px color-mix(in srgb,var(--surface) 90%,transparent)}

@@ -63,6 +63,15 @@ section,.band{padding:clamp(72px,10vw,128px) 0;position:relative}
 .nav{position:fixed;inset:0 0 auto 0;z-index:100;transition:background .3s ease,box-shadow .3s ease,padding .3s ease;padding:18px 0}
 .nav.scrolled{background:rgba(42,8,13,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 10px 30px -20px rgba(0,0,0,.6);padding:10px 0}
 .nav .wrap{display:flex;align-items:center;gap:1.5rem}
+.book-now{background:var(--cream)}
+.bn-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.bn-card{display:flex;align-items:center;gap:14px;background:#fff;border:2px solid var(--beige-deep);border-radius:var(--radius);padding:12px 14px;text-decoration:none;color:var(--maroon-ink);box-shadow:var(--shadow);transition:transform .2s,border-color .2s}
+.bn-card:hover{transform:translateY(-3px);border-color:var(--gold)}
+.bn-date{flex:none;display:grid;place-items:center;width:64px;height:64px;border-radius:14px;background:var(--maroon);color:var(--cream);line-height:1.05;text-align:center}
+.bn-date b{font-size:.78rem;letter-spacing:.12em;text-transform:uppercase}.bn-date span{font-size:1.45rem;font-weight:800}
+.bn-date span.sm{font-size:.7rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.bn-body{display:grid;gap:2px;min-width:0;flex:1}.bn-body b{font-size:1.02rem}.bn-body small{color:var(--muted);font-size:.86rem}
+.bn-go{flex:none;padding:.5rem 1rem;font-size:.9rem}
 .brand{display:flex;align-items:center;gap:.7rem;text-decoration:none;color:var(--cream);font-family:'Fraunces',serif;font-size:1.35rem;letter-spacing:-.01em;white-space:nowrap;flex-shrink:0}
 .brand img{width:56px;height:42px;border-radius:9px;object-fit:cover;padding:3px;background:#efe2c6;box-shadow:0 2px 10px rgba(0,0,0,.18)}
 .brand em{color:var(--beige-deep)}
@@ -71,7 +80,7 @@ section,.band{padding:clamp(72px,10vw,128px) 0;position:relative}
 #navMenu a::after{content:"";position:absolute;left:0;right:100%;bottom:0;height:1.5px;background:var(--beige-deep);transition:right .25s ease}
 #navMenu a:hover{color:var(--cream)}
 #navMenu a:hover::after{right:0}
-.nav-cta{margin-left:.5rem;padding:.65rem 1.2rem;font-size:.9rem;white-space:nowrap;flex-shrink:0}
+.nav-cta{margin-left:0;padding:.65rem 1.2rem;font-size:.9rem;white-space:nowrap;flex-shrink:0;order:-1}
 .nav-toggle{display:none;margin-left:auto;background:transparent;border:1.5px solid rgba(250,243,227,.4);color:var(--cream);width:44px;height:44px;border-radius:12px;cursor:pointer}
 .nav-toggle svg{width:22px;height:22px;margin:auto}
 @media (max-width:1400px){
@@ -83,7 +92,7 @@ section,.band{padding:clamp(72px,10vw,128px) 0;position:relative}
   .nav-toggle{display:grid;place-items:center}
   .nav-cta{margin-left:0}
 }
-@media (max-width:520px){.nav-cta{display:none}.brand{font-size:1.15rem}.brand img{width:46px;height:35px}}
+@media (max-width:520px){.nav-cta{padding:.5rem .9rem;font-size:.85rem}.brand{font-size:1.15rem}.brand img{width:46px;height:35px}}
 
 /* ---------- Hero ---------- */
 .hero{min-height:100svh;display:flex;align-items:flex-end;position:relative;color:var(--cream);padding:140px 0 56px;overflow:hidden;isolation:isolate}
@@ -774,18 +783,18 @@ footer ul a:hover{color:var(--cream)}
     <button type="button" class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false" aria-controls="navMenu">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
     </button>
+    <a href="book/" class="btn btn-gold nav-cta"><span class="ni ni-book" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M9 15l2 2 4-4"/></svg></span>Book a Session</a>
     <ul id="navMenu">
-      <li><a href="#about" style="--i:0"><span class="ni ni-about" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></span>About</a></li>
-      <li><a href="#games" style="--i:1"><span class="ni ni-games" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a3 3 0 0 0 3-3H9a3 3 0 0 0 3 3z"/><path d="M9 18L6 4M15 18l3-14M12 18V3M7.5 11h9"/></svg></span>Games</a></li>
-      <li><a href="#photos" style="--i:2"><span class="ni ni-photos" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7l2-3h4l2 3"/><circle cx="12" cy="13.5" r="3.5"/></svg></span>Photos</a></li>
-      <li><a href="#reviews" style="--i:3"><span class="ni ni-reviews" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></span>Reviews</a></li>
+      <li><a href="#reviews" style="--i:0"><span class="ni ni-reviews" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></span>Reviews</a></li>
+      <li><a href="#about" style="--i:1"><span class="ni ni-about" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></span>About</a></li>
+      <li><a href="#games" style="--i:2"><span class="ni ni-games" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a3 3 0 0 0 3-3H9a3 3 0 0 0 3 3z"/><path d="M9 18L6 4M15 18l3-14M12 18V3M7.5 11h9"/></svg></span>Games</a></li>
+      <li><a href="#photos" style="--i:3"><span class="ni ni-photos" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7l2-3h4l2 3"/><circle cx="12" cy="13.5" r="3.5"/></svg></span>Photos</a></li>
       <li><a href="#coaching" style="--i:4"><span class="ni ni-coaching" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".8" fill="currentColor"/></svg></span>Coaching</a></li>
       <li><a href="#join" style="--i:5"><span class="ni ni-join" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg></span>Join</a></li>
       <li><a href="#volunteer" style="--i:6"><span class="ni ni-volunteer" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span>Volunteer</a></li>
       <li><a href="#team" style="--i:7"><span class="ni ni-team" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.3c3 .1 6 1.9 6 5.7"/></svg></span>Our Team</a></li>
       <li><a href="https://www.instagram.com/dropshot_folks/" target="_blank" rel="noopener" style="--i:8"><span class="ni ni-instagram" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg></span>Instagram</a></li>
     </ul>
-    <a href="book/" class="btn btn-gold nav-cta"><span class="ni ni-book" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M9 15l2 2 4-4"/></svg></span>Book a Session</a>
   </div>
 </nav>
 
@@ -866,6 +875,82 @@ footer ul a:hover{color:var(--cream)}
 <main>
 
 <!-- ============================================== GET INVOLVED -->
+<section id="book" class="book-now">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div>
+        <div class="kicker">Book a session</div>
+        <h2 class="h2">Grab your <em>spot</em> on court.</h2>
+      </div>
+      <p class="lead" style="max-width:34ch">Pick a session, pay, and you're on the court for your level. Places are limited, so book early.</p>
+    </div>
+    <div class="bn-list" id="bookList">
+      <a class="bn-card" href="book/"><span class="bn-date"><b>Thu</b><span>Weekly</span></span><span class="bn-body"><b>Thursday Level-Wise Badminton</b><small>18:30 – 21:30 · Swanlea School, E1 5DJ</small></span><span class="btn btn-gold bn-go">Book</span></a>
+      <a class="bn-card" href="book/"><span class="bn-date"><b>Sat</b><span>Weekly</span></span><span class="bn-body"><b>Train &amp; Play with Coach</b><small>13:00 – 16:00 · Mulberry Sports &amp; Leisure Centre, E1 2JR</small></span><span class="btn btn-gold bn-go">Book</span></a>
+    </div>
+    <div style="margin-top:1.4rem"><a href="book/" class="btn btn-gold">See all sessions &amp; book <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10h12m0 0l-4-4m4 4l-4 4"/></svg></a></div>
+  </div>
+</section>
+
+<section id="reviews" class="reviews">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div>
+        <div class="kicker">Reviews &amp; ratings</div>
+        <h2 class="h2">From the <em>folks</em> who play with us.</h2>
+      </div>
+      <div><div class="stars-big" aria-hidden="true">★★★★★</div><p class="lead" style="margin-top:.2rem">Five-star reviews from our players on Google.</p></div>
+    </div>
+    <div class="reviews-grid">
+      <figure class="review-card">
+      <img src="images/review1.jpeg" alt="Five-star Google review from Aarushi: Fantastic badminton club! The organiser is very friendly and keeps everything well organised. The sessions are enjoyable, and the club offers social events as well, which is a great way to make new friends. A welcoming and supportive community. Highly recommended!!" loading="lazy">
+      <div class="review-stars">★★★★★</div>
+      <div class="review-source">Google review · Aarushi</div>
+    </figure>
+      <figure class="review-card">
+      <img src="images/review2.jpeg" alt="Five-star Google review from 原田豪太: This is easily the best badminton club in London! What makes it so special is the host, Anamika. She is incredibly sincere and radiates such a passionate, positive energy that makes everyone feel welcome. Unlike other badminton organizers, she has built something truly unique here. It's not just a place to play sports; it's a genuine community where you feel like you truly belong." loading="lazy">
+      <div class="review-stars">★★★★★</div>
+      <div class="review-source">Google review · 原田豪太</div>
+    </figure>
+      <figure class="review-card">
+      <img src="images/review3.jpeg" alt="Five-star Google review from Moiz Ahmed: Amazing club" loading="lazy">
+      <div class="review-stars">★★★★★</div>
+      <div class="review-source">Google review · Moiz Ahmed</div>
+    </figure>
+      <figure class="review-card">
+      <img src="images/review4.jpeg" alt="Five-star Google review from Richard Jeevapalan: Amazing games" loading="lazy">
+      <div class="review-stars">★★★★★</div>
+      <div class="review-source">Google review · Richard Jeevapalan</div>
+    </figure>
+      <figure class="review-card">
+      <img src="images/review5.jpeg" alt="Five-star Google review from Jeffery Chia: Went to one of their tournaments that they host. Alots of fun, well organised. Would definitely participate in a future one." loading="lazy">
+      <div class="review-stars">★★★★★</div>
+      <div class="review-source">Google review · Jeffery Chia</div>
+    </figure>
+      <figure class="review-card">
+      <img src="images/review6.jpeg" alt="Five-star Google review from Chloe Kwok: Great session and well run tournament!!" loading="lazy">
+      <div class="review-stars">★★★★★</div>
+      <div class="review-source">Google review · Chloe Kwok</div>
+    </figure>
+      <figure class="review-card">
+      <img src="images/review7.jpeg" alt="Five-star Google review from Pooja Bisht: Ana, you have my heart xx" loading="lazy">
+      <div class="review-stars">★★★★★</div>
+      <div class="review-source">Google review · Pooja Bisht</div>
+    </figure>
+      <figure class="review-card">
+      <img src="images/review8.jpeg" alt="Five-star Google review from Anika Rahman: Honestly, DropShotFolks is the best! I&#39;ve had such a great experience being part of it. They bring together people from so many different backgrounds, with players of all different abilities, which creates such a welcoming space to learn, improve and grow as a player. But honestly, the GOLD experience is the vibe. Everyone is so friendly, open and welcoming that you feel comfortable being yourself and part of the community from the very beginning. It&#39;s more than just playing badminton — it&#39;s the people, the atmosphere and the sense of belonging that make DropShotFolks so special!" loading="lazy">
+      <div class="review-stars">★★★★★</div>
+      <div class="review-source">Google review · Anika Rahman</div>
+    </figure>
+      <figure class="review-card">
+      <img src="images/review9.jpeg" alt="Five-star Google review from rahul rajput: Great friendly badminton club with a welcoming atmosphere. A good place to improve your game, with some strong players to learn from and play against. Highly recommended!" loading="lazy">
+      <div class="review-stars">★★★★★</div>
+      <div class="review-source">Google review · rahul rajput</div>
+    </figure>
+    </div>
+  </div>
+</section>
+
 <section id="cards">
   <div class="wrap">
     <div class="sec-head reveal">
@@ -1000,64 +1085,7 @@ footer ul a:hover{color:var(--cream)}
 </section>
 
 <!-- ============================================== REVIEWS & RATINGS -->
-<section id="reviews" class="reviews">
-  <div class="wrap">
-    <div class="sec-head reveal">
-      <div>
-        <div class="kicker">Reviews &amp; ratings</div>
-        <h2 class="h2">From the <em>folks</em> who play with us.</h2>
-      </div>
-      <div><div class="stars-big" aria-hidden="true">★★★★★</div><p class="lead" style="margin-top:.2rem">Five-star reviews from our players on Google.</p></div>
-    </div>
-    <div class="reviews-grid">
-      <figure class="review-card">
-      <img src="images/review1.jpeg" alt="Five-star Google review from Aarushi: Fantastic badminton club! The organiser is very friendly and keeps everything well organised. The sessions are enjoyable, and the club offers social events as well, which is a great way to make new friends. A welcoming and supportive community. Highly recommended!!" loading="lazy">
-      <div class="review-stars">★★★★★</div>
-      <div class="review-source">Google review · Aarushi</div>
-    </figure>
-      <figure class="review-card">
-      <img src="images/review2.jpeg" alt="Five-star Google review from 原田豪太: This is easily the best badminton club in London! What makes it so special is the host, Anamika. She is incredibly sincere and radiates such a passionate, positive energy that makes everyone feel welcome. Unlike other badminton organizers, she has built something truly unique here. It's not just a place to play sports; it's a genuine community where you feel like you truly belong." loading="lazy">
-      <div class="review-stars">★★★★★</div>
-      <div class="review-source">Google review · 原田豪太</div>
-    </figure>
-      <figure class="review-card">
-      <img src="images/review3.jpeg" alt="Five-star Google review from Moiz Ahmed: Amazing club" loading="lazy">
-      <div class="review-stars">★★★★★</div>
-      <div class="review-source">Google review · Moiz Ahmed</div>
-    </figure>
-      <figure class="review-card">
-      <img src="images/review4.jpeg" alt="Five-star Google review from Richard Jeevapalan: Amazing games" loading="lazy">
-      <div class="review-stars">★★★★★</div>
-      <div class="review-source">Google review · Richard Jeevapalan</div>
-    </figure>
-      <figure class="review-card">
-      <img src="images/review5.jpeg" alt="Five-star Google review from Jeffery Chia: Went to one of their tournaments that they host. Alots of fun, well organised. Would definitely participate in a future one." loading="lazy">
-      <div class="review-stars">★★★★★</div>
-      <div class="review-source">Google review · Jeffery Chia</div>
-    </figure>
-      <figure class="review-card">
-      <img src="images/review6.jpeg" alt="Five-star Google review from Chloe Kwok: Great session and well run tournament!!" loading="lazy">
-      <div class="review-stars">★★★★★</div>
-      <div class="review-source">Google review · Chloe Kwok</div>
-    </figure>
-      <figure class="review-card">
-      <img src="images/review7.jpeg" alt="Five-star Google review from Pooja Bisht: Ana, you have my heart xx" loading="lazy">
-      <div class="review-stars">★★★★★</div>
-      <div class="review-source">Google review · Pooja Bisht</div>
-    </figure>
-      <figure class="review-card">
-      <img src="images/review8.jpeg" alt="Five-star Google review from Anika Rahman: Honestly, DropShotFolks is the best! I&#39;ve had such a great experience being part of it. They bring together people from so many different backgrounds, with players of all different abilities, which creates such a welcoming space to learn, improve and grow as a player. But honestly, the GOLD experience is the vibe. Everyone is so friendly, open and welcoming that you feel comfortable being yourself and part of the community from the very beginning. It&#39;s more than just playing badminton — it&#39;s the people, the atmosphere and the sense of belonging that make DropShotFolks so special!" loading="lazy">
-      <div class="review-stars">★★★★★</div>
-      <div class="review-source">Google review · Anika Rahman</div>
-    </figure>
-      <figure class="review-card">
-      <img src="images/review9.jpeg" alt="Five-star Google review from rahul rajput: Great friendly badminton club with a welcoming atmosphere. A good place to improve your game, with some strong players to learn from and play against. Highly recommended!" loading="lazy">
-      <div class="review-stars">★★★★★</div>
-      <div class="review-source">Google review · rahul rajput</div>
-    </figure>
-    </div>
-  </div>
-</section>
+
 
 <!-- ============================================== COACHING -->
 <section id="coaching">
@@ -1865,12 +1893,27 @@ window.addEventListener('load', () => {
   const str = f => f && (f.stringValue ?? null);
   fetch('https://firestore.googleapis.com/v1/projects/dropshotfolks/databases/(default)/documents/sessions?pageSize=200')
     .then(r => r.ok ? r.json() : {}).then(j => {
+      bookList(j.documents || []);
       sessions = (j.documents || []).map(d => { const f = d.fields || {}, date = str(f.date), st = str(f.start), en = str(f.end);
         if (!date || !st || !en) return null;
         const venue = str(f.venue) || (st < '17:00' ? 'Mulberry' : 'Swanlea');
         return {st:new Date(date + 'T' + st + ':00'), en:new Date(date + 'T' + en + ':00'), name:DAY[new Date(date + 'T12:00:00').getDay()] + ' · ' + venue.split(/[ ,]/)[0]}; }).filter(Boolean);
       tick();
     }).catch(() => {});
+  // "Book a session": the next few real sessions, each straight to booking
+  function bookList(docs){
+    const el = document.getElementById('bookList'); if (!el) return;
+    const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const now = new Date(), xs = docs.map(d => { const f = d.fields || {}; return {date:str(f.date), st:str(f.start), en:str(f.end), title:str(f.title), venue:str(f.venue), price:str(f.price),
+        open:f.open?.booleanValue !== false, cancelled:f.cancelled?.booleanValue === true}; })
+      .filter(x => x.date && x.st && x.en && x.open && !x.cancelled && new Date(x.date + 'T' + x.en + ':00') > now)
+      .sort((a, b) => (a.date + a.st).localeCompare(b.date + b.st)).slice(0, 4);
+    if (!xs.length) return;
+    el.innerHTML = xs.map(x => { const d = new Date(x.date + 'T12:00:00');
+      return '<a class="bn-card" href="book/"><span class="bn-date"><b>' + d.toLocaleDateString('en-GB',{weekday:'short'}) + '</b><span>' + d.getDate() + '</span><span class="sm">' + d.toLocaleDateString('en-GB',{month:'short'}) + '</span></span>'
+        + '<span class="bn-body"><b>' + esc(x.title || 'Badminton session') + '</b><small>' + esc(x.st) + ' – ' + esc(x.en) + (x.venue ? ' · ' + esc(x.venue) : '') + (x.price ? ' · £' + esc(String(x.price).replace(/^£/, '')) : '') + '</small></span>'
+        + '<span class="btn btn-gold bn-go">Book</span></a>'; }).join('');
+  }
   function tick(){
     const now = new Date(), best = sessions.filter(x => x.en > now).sort((a, b) => a.st - b.st)[0];
     if (!best) { box.hidden = true; return; }

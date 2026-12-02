@@ -952,20 +952,26 @@ function levelVerdict(lv, who="you"){
   return `<div class="banner ok"><div class="grow">${who==="you"?"You're":"They're"} ${lvChip(l.code)} <b>${esc(l.name)}</b>. ${who==="you"?"You'll":"They'll"} play on the court for this level at each session.</div></div>`;
 }
 function signInPanel(){
-  const c=S.code;   // {email, link} once a code (or link) has been emailed
-  return `<section class="panel">
-    <div><h2>Sign in to book</h2><p class="muted">We'll email you a 6-digit login code. No password to remember, and it proves the email is really yours.</p></div>
-    ${S.codeErr && !c?.email ? `<div class="banner warn"><div class="grow">${esc(S.codeErr)}</div></div>` : ""}
-    <div class="signin">${c?.email ? (c.link ? `<p>📧 We've emailed a sign-in link to <b>${esc(c.email)}</b>. Open it on this device to sign in.</p><div class="row"><button class="btn small ghost" data-codeback="1" type="button">Use a different email</button></div>`
-      : `<form id="codeIn" class="signin"><p style="margin:0">📧 We've emailed a code to <b>${esc(c.email)}</b>. It works for 10 minutes; check spam if you can't see it.</p>
+  const c=S.code;   // {email} once a login code has been emailed
+  const codeForm = c?.email
+    ? `<form id="codeIn" class="signin"><p style="margin:0">📧 We've emailed a code to <b>${esc(c.email)}</b>. It works for 10 minutes; check spam if you can't see it.</p>
         <label class="f">6-digit login code<input id="in-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" style="font-size:1.4rem;letter-spacing:.3em;text-align:center"></label>
         <button class="btn primary" type="submit">Sign in</button>
-        <div class="row"><button class="btn small ghost" data-coderesend="1" type="button">Send a new code</button><button class="btn small ghost" data-codeback="1" type="button">Use a different email</button></div></form>`)
-      : `<form id="emailIn" class="signin">
+        <div class="row"><button class="btn small ghost" data-coderesend="1" type="button">Send a new code</button><button class="btn small ghost" data-codeback="1" type="button">Use a different email</button></div></form>`
+    : `${S.codeErr ? `<div class="banner warn"><div class="grow">${esc(S.codeErr)}</div></div>` : ""}
+       <form id="emailIn" class="signin">
         <label class="f">Your email<input id="in-email" type="email" required placeholder="you@example.com" autocomplete="email"></label>
-        <button class="btn primary" type="submit">Email me a login code</button></form>
-      <div class="row" style="align-items:center;gap:10px"><span class="muted">or</span><button class="btn" id="googleIn" type="button">Continue with Google</button></div>`}
-    </div>
+        <button class="btn" type="submit">Email me a login code</button></form>`;
+  return `<section class="panel">
+    <div><h2>Sign in to book</h2><p class="muted">Sign in with your email and password. New here? Type your email, choose a password and press <b>Create account</b>.</p></div>
+    <form id="pwForm" class="signin">
+      <label class="f">Email<input id="pw-email" type="email" required placeholder="you@example.com" autocomplete="username"></label>
+      <label class="f">Password<span class="row" style="flex-wrap:nowrap;gap:6px"><input id="pw-pass" type="password" minlength="6" placeholder="At least 6 characters" autocomplete="current-password" style="flex:1"><button class="btn small ghost" id="pwShow" type="button">Show</button></span></label>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" id="pwIn" type="submit">Sign in</button><button class="btn" id="pwNew" type="button">Create account</button><button class="btn small ghost" id="pwReset" type="button">Forgot password?</button></div>
+      <p class="muted" style="font-size:.85rem;margin:0">Signed in before with a code or Google and never set a password? Type your email and press <b>Forgot password?</b> to set one.</p>
+    </form>
+    <div class="row" style="align-items:center;gap:10px"><span class="muted">or</span><button class="btn" id="googleIn" type="button">Continue with Google</button></div>
+    <details id="codeBox" ${c?.email?"open":""}><summary><b>Or get a login code by email</b></summary><div class="signin" style="margin-top:10px">${codeForm}</div></details>
   </section>`;
 }
 function setupPanel(){
@@ -2163,11 +2169,11 @@ document.addEventListener("click", async e=>{
   if(t.id==="pwIn"||t.id==="pwNew"||t.id==="pwReset"){
     const email=($("#pw-email")?.value||"").trim(), pass=$("#pw-pass")?.value||"", A=firebase.auth();
     if(!validEmail(email)){ toast("Enter your email address"); $("#pw-email")?.focus(); return }
-    const why=c=>({"auth/email-already-in-use":"This email already has an account. Press Sign in, or Forgot password?","auth/invalid-credential":"Wrong email or password. New here? Press Create account.","auth/wrong-password":"Wrong password. Try again, or press Forgot password?","auth/user-not-found":"No account with that email yet. Press Create account.","auth/weak-password":"Choose a password with at least 6 characters","auth/too-many-requests":"Too many tries. Wait a minute, or press Forgot password?","auth/operation-not-allowed":"Password sign-in isn't switched on yet. Use Google or the email link for now."})[c]||"Couldn't sign in. Check your connection and try again.";
+    const why=c=>({"auth/email-already-in-use":"This email already has an account. Press Sign in, or Forgot password?","auth/invalid-credential":"Wrong email or password. New here? Press Create account.","auth/wrong-password":"Wrong password. Try again, or press Forgot password?","auth/user-not-found":"No account with that email yet. Press Create account.","auth/weak-password":"Choose a password with at least 6 characters","auth/too-many-requests":"Too many tries. Wait a minute, or press Forgot password?","auth/operation-not-allowed":"Password sign-in isn't switched on yet. Use Continue with Google for now.","auth/invalid-email":"Enter a valid email address"})[c]||"Couldn't sign in. Check your connection and try again.";
     try{
-      if(t.id==="pwReset"){ await A.sendPasswordResetEmail(email); toast(`Password reset email sent to ${email}`); return }
+      if(t.id==="pwReset"){ await A.sendPasswordResetEmail(email); toast(`We've emailed ${email} a link to set a new password. Check spam if you can't see it.`); return }
       if(pass.length<6){ toast("Choose a password with at least 6 characters"); $("#pw-pass")?.focus(); return }
-      if(t.id==="pwNew"){ const c=await A.createUserWithEmailAndPassword(email,pass); await c.user?.sendEmailVerification({url:location.origin+location.pathname}).catch(()=>c.user?.sendEmailVerification().catch(()=>{})); toast("Account created ✓ Check your email to confirm it") }
+      if(t.id==="pwNew"){ const c=await A.createUserWithEmailAndPassword(email,pass); await c.user?.sendEmailVerification({url:location.origin+location.pathname}).catch(()=>c.user?.sendEmailVerification().catch(()=>{})); toast("Account created ✓ We've emailed you a link to confirm your email (one time only)") }
       else await A.signInWithEmailAndPassword(email,pass);
     }catch(err){ toast(t.id==="pwReset"&&err?.code==="auth/user-not-found"?"No account with that email. Press Create account.":why(err?.code)) }
     return }

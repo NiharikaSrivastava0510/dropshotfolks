@@ -398,13 +398,13 @@ function basePlan(s,c){
 
 /* ---------- mixed courts at the end of the night ----------
    From the mix time (default 20:30 on Thursdays) every court plays mixed games drawn from everyone checked in on all
-   courts, until the stop time (default 21:20; no new game starts after it). Courts finish at different times, so each
+   courts, until the stop time (default 21:18; no new game starts after it). Courts finish at different times, so each
    time a court frees up it gets the four fairest available players: fewest mixed games first, then whoever has waited
    longest. Court 1 and Court 4 players never share a game (at most two courts apart: 1 with 2-3, 4 with 2-3), teams are
    balanced by level, two women v two men is avoided, and repeat partners/opponents are kept low.
    Games already started or scored are worked out from saved facts only, so every screen agrees and the game on now
    never changes; games further ahead are a forecast and can change as courts finish. */
-const MIX_DEFAULT = {from:"20:30", to:"21:20"};
+const MIX_DEFAULT = {from:"20:30", to:"21:18"};
 const MIX_SINCE = "2026-12-03";   // mixing is on by default for Thursday sessions from this date
 function mixOf(s){
   const m=s?.mix||{};
@@ -436,7 +436,7 @@ function mixPlan(s){
   for(const c of courts){
     const base=basePlan(s,c), g=base.games, done=Object.keys(s.scores?.[c]||{}).map(Number).filter(i=>scoreOf(s,c,i)), cur=done.length?Math.max(...done)+1:0;
     let idx=null, freeAt=null;
-    if(!g.length && !done.length){ idx=0; freeAt=Math.max(m.fromT, r.startT.getTime()) }
+    if(!g.length){ idx=0; freeAt=Math.max(m.fromT, r.startT.getTime()) }   // not enough players for the usual rotation: this court only plays mixed games
     else {
       let t=r.startT.getTime();
       for(let i=0;;i++){
@@ -493,13 +493,13 @@ function mixPlan(s){
     const busy=new Set(active.filter(x=>x.c!==c && x.end>T && (x.start<=T || x.locked)).flatMap(x=>x.ids));   // locked-in games hold their players even if a clock is a little out
     const avail=pool.filter(id=>!busy.has(id));
     if(sc) teams=[sc.a,sc.b];
-    else if(T>=m.toT){ st.done=true; continue }
+    else if(T>m.toT){ st.done=true; continue }   // last games start by the stop time (inclusive)
     else if(Array.isArray(ov) && ov.length===4 && new Set(ov).size===4 && ov.every(id=>inPool.has(id))){ teams=[[ov[0],ov[1]],[ov[2],ov[3]]]; edited=true }
     else { const nx=scoreOf(s,c,i-1)?.next;   // locked in when the score before it was saved, so the game on now never changes
       teams = Array.isArray(nx) && nx.length===4 && new Set(nx).size===4 && nx.every(id=>inPool.has(id)) ? [[nx[0],nx[1]],[nx[2],nx[3]]] : avail.length>=4 ? choose(avail,T) : null }
     if(!teams){   // not enough free players right now: try again when the next game elsewhere ends
       const nxt=active.filter(x=>x.end>T).map(x=>x.end).sort((a,b)=>a-b)[0];
-      if(nxt==null || nxt>=m.toT){ st.done=true } else st.freeAt=nxt; continue }
+      if(nxt==null || nxt>m.toT){ st.done=true } else st.freeAt=nxt; continue }
     const end = sc ? (at(c,i) ?? T+gm) : (T<=now ? Math.max(T+gm, now+60e3) : T+gm);
     const ids=teams.flat();
     st.games.push({teams, sit:avail.filter(id=>!ids.includes(id)), mix:true, start:T, ...(edited?{edited:true}:{})});
@@ -513,14 +513,16 @@ function mixPlan(s){
 // a court's scores with a new score saved; during the mixed games the next game's players are locked in with it
 function scoresWith(s,c,gi,entry){
   const scores={...(s.scores||{})}; scores[c]={...(scores[c]||{}), [gi]:entry};
-  if(mixOf(s)){ try{ const nx=courtPlan({...s, scores},c).games[gi+1]; if(nx?.mix && !nx.edited) scores[c][gi]={...entry, next:nx.teams.flat()} }catch(e){ console.error(e) } }
+  if(mixOf(s)){ try{ const cm=mixPlan({...s, scores})?.courts?.[c], nx=cm?.games?.[gi+1-cm.idx];
+    if(nx?.mix && !nx.edited && nx.start<=Date.parse(entry.at)+2000) scores[c][gi]={...entry, next:nx.teams.flat()} }catch(e){ console.error(e) } }
   return scores;
 }
 // the courts' plans: the usual rotation, and from the mix time the mixed games
 function courtPlan(s,c){
   const base=basePlan(s,c), mp=mixOf(s) ? mixPlan(s) : null, cm=mp?.courts?.[c];
   if(!cm || cm.idx==null) return base;
-  return {...base, games:[...base.games.slice(0,cm.idx), ...cm.games], names:{...mp.names, ...base.names}, mixIdx:cm.idx, mix:mp};
+  const now=Date.now(), known=cm.games.filter((g,j)=>scoreOf(s,c,cm.idx+j) || g.start<=now+2000);   // a mixed game exists once a court is free and 4 players are free
+  return {...base, games:[...base.games.slice(0,cm.idx), ...known], names:{...mp.names, ...base.names}, mixIdx:cm.idx, mix:mp, mixMore:cm.games.length>known.length};
 }
 // a player's next mixed game on any court (for the waiting list)
 function mixNextFor(mp, id, after){
@@ -669,7 +671,7 @@ function cdPopNext(force, mode="now", only){
   if(!force && document.activeElement?.closest?.(".scorein")) return;   // someone is typing a score: don't cover it
   const tab=S.cdTab, courts=(only||courtsOf(s).filter(c=>tab==="all"||tab===c||!courtsOf(s).includes(tab)));
   const nm=(names,id)=>esc(names[id]||"Player"), pair=(t,names)=>t.map(id=>nm(names,id)).join(" &amp; ");
-  const rows=courts.map(c=>{ const {games,names,r}=courtPlan(s,c); if(!games.length) return null; const {cur}=courtNow(s,c,games,r), g=games[cur], nx=games[cur+1]; return (mode==="next"?nx:g)?{c,g,nx,names}:null }).filter(Boolean);
+  const rows=courts.map(c=>{ const {games,names,r}=courtPlan(s,c); if(!games.length) return null; const {cur}=courtNow(s,c,games,r), g=games[cur], nx=games[cur+1]; if(mode!=="next" && scoreOf(s,c,cur)) return null; return (mode==="next"?nx:g)?{c,g,nx,names}:null }).filter(Boolean);
   if(!rows.length) return;
   let el=$("#cdPop"); if(!el){ el=document.createElement("div"); el.id="cdPop"; el.className="cd-pop"; el.setAttribute("role","status"); el.setAttribute("aria-live","polite"); document.body.append(el) }
   const next=mode==="next";
@@ -780,8 +782,12 @@ function viewCourtDisplay(s){
     : mxs && Date.now()>=mxs.toT && r.live ? `<span class="dot pulse"></span>🏁 Last games on court · free play after` : r.live ? (s.rotMode==="clock"?`<span class="dot pulse"></span>Live · next game in <span class="cd" data-at="${r.at(r.idx+1).toISOString()}">–</span>`:`<span class="dot pulse"></span>Live · courts move on when the score is saved`)
     : r.free ? `🏸 Rotation finished · free play until ${esc(s.end)}` : r.done ? "Session finished" : `First game at ${hhmm(r.startT)} · starts in <span class="cd" data-at="${r.startT.toISOString()}">–</span>`;
   const mx=mixOf(s);
-  const court=(c,big)=>{ const {roster,games,names,mix}=courtPlan(s,c), {cur:gi}=courtNow(s,c,games,r), g=games[gi], nx=games[gi+1], sc=scoreOf(s,c,gi);
-    const wrapped = mx && sc && !nx && (g?.mix || Date.now()>=mx.toT);   // the last mixed game is done: no more games tonight
+  // during mixing: who's free right now (not in a game that's on)
+  const busyNow = mx ? new Set(courts.flatMap(cc=>{ const P=courtPlan(s,cc), n=courtNow(s,cc,P.games,P.r).cur, gg=P.games[n]; return gg && !scoreOf(s,cc,n) ? gg.teams.flat() : [] })) : null;
+  const court=(c,big)=>{ const {roster,games,names,mix,mixMore}=courtPlan(s,c), {cur:gi}=courtNow(s,c,games,r), g=games[gi], nx=games[gi+1], sc=scoreOf(s,c,gi);
+    const mixWait = mx && sc && !nx && mixMore;                          // waiting for 4 free players for the next mixed game
+    const wrapped = mx && sc && !nx && !mixMore && (g?.mix || Date.now()>=mx.toT);   // the last mixed game is done: no more games tonight
+    const resting = mix ? mix.pool.map(b=>b.playerId).filter(id=>!busyNow.has(id)) : [];
     const head=`<div class="cd-hd" style="--cc:${CLR[c]}"><b>Court ${c}</b><span>${esc(courtName(s,c))} ${courtChips(s,c)}</span><span class="cd-pill">${roster.length} here · ${courtBooked(s,c).length} booked</span></div>`;
     if(!g) return `<div class="cd-court ${big?"big":""}" style="--cc:${CLR[c]}">${head}<div class="cd-body"><p class="cd-empty">Rotation starts once 4 players have checked in at reception · ${roster.length} here so far</p>
       <div class="cl-names" style="justify-content:center">${courtBooked(s,c).map(b=>{ const st=b.checkedIn&&!b.outAt?"in":b.outAt?"left":""; return `<span class="cl-nm ${st}"><span>${esc(b.name)}</span>${st==="in"?" ✓":""}</span>` }).join("")}</div></div></div>`;
@@ -794,8 +800,9 @@ function viewCourtDisplay(s){
       ${big && canRun(s) && cdUnlocked() ? `<div class="row" style="justify-content:space-between;align-items:center"><span class="chip st-awaiting">🔓 Organiser tools open · hidden again in a few minutes</span><button type="button" class="btn small" data-cdlock="1">Done · hide</button></div>` : ""}
       ${big && canRun(s) && cdUnlocked() ? cdPlayed(s,c,names) : ""}
       ${big && canRun(s) && cdUnlocked() ? `<details class="cd-played cd-edit" id="cde-${esc(s.id)}-${c}"><summary data-cdsum="1">✏️ Change players for a game</summary>${rotEditor(s,c,games,roster,r,true)}<p class="muted" style="font-size:.85rem;margin:6px 0 0">The games after it are re-planned automatically.</p></details>` : ""}
-      ${nx?`<div class="cd-next"><span class="cd-next-pill"><span class="bell" aria-hidden="true">🔔</span> ${nx.mix?"Likely next · depends which court finishes first":"Next up · get ready"}</span><div class="cd-match sm">${team(nx.teams[0],names,0)}<span class="cd-vs sm"><b>VS</b></span>${team(nx.teams[1],names,1)}</div></div>`:""}
-      ${wrapped?`<div class="banner ok" style="justify-content:center;text-align:center"><div class="grow"><b>🏁 That's the rotation done for tonight!</b><br>Free play until ${esc(s.end)} · thanks for playing 💛</div></div>`:waitList(g.sit,games,gi,names,nm,mix)}
+      ${mixWait?`<div class="banner info" style="justify-content:center;text-align:center"><div class="grow"><b>⏳ Next mixed game coming up</b><br>It's picked as soon as another court finishes and 4 players are free.</div></div>`:""}
+      ${nx && !nx.mix?`<div class="cd-next"><span class="cd-next-pill"><span class="bell" aria-hidden="true">🔔</span> ${nx.mix?"Likely next · depends which court finishes first":"Next up · get ready"}</span><div class="cd-match sm">${team(nx.teams[0],names,0)}<span class="cd-vs sm"><b>VS</b></span>${team(nx.teams[1],names,1)}</div></div>`:""}
+      ${wrapped?`<div class="banner ok" style="justify-content:center;text-align:center"><div class="grow"><b>🏁 That's the rotation done for tonight!</b><br>Free play until ${esc(s.end)} · thanks for playing 💛</div></div>`:waitList(mix && (g.mix||mixWait) ? resting : g.sit,games,gi,names,nm,mix && (g.mix||mixWait) ? mix : null)}
     </div></div>` };
   return `<section class="cdisp">
     <div class="cd-top"><div><span class="lbl">${esc(fmtLong(s.date))} · ${esc(s.start)}–${esc(s.end)}${venueOf(s).venue?` · ${esc(venueOf(s).venue)}`:""}</span><p class="cd-status">${status}</p></div>
@@ -808,12 +815,12 @@ function viewCourtDisplay(s){
 // separate waiting list on the court display: everyone resting, in the order they go back on
 function waitList(sit,games,gi,names,nm,mp){
   if(!sit.length) return "";
-  const g=games[gi], mixNext = mp && g?.mix ? id=>mixNextFor(mp,id,g.start) : null;
-  const when=id=>{ if(mixNext){ const n=mixNext(id); return n ? {k:n.start, t:`Court ${n.c} next`} : {k:Infinity, t:"Waiting"} }
+  const g=games[gi], mixNext = mp ? id=>mixNextFor(mp,id,Date.now()) : null;
+  const when=id=>{ if(mixNext){ const n=mixNext(id); return {k:n?n.start:Infinity, t:"Waiting"} }
     for(let j=gi+1;j<games.length;j++) if(games[j].teams.flat().includes(id)) return {k:j-gi, t:j-gi===1?"Next game":`In ${j-gi} games`}; return {k:99, t:"Waiting"} };
   const q=sit.map(id=>({id,...when(id)})).sort((a,b)=>a.k-b.k);
   const first=q[0]?.k;
-  return `<div class="cd-rest cd-wait"><span class="lbl">⏳ Waiting list · grab water &amp; make friends 💛</span><ol class="cd-wait-list">${q.map((x,i)=>`<li class="${(mixNext?x.k===first&&x.k!==Infinity:x.k===1)?"soon":""}"><b class="n">${i+1}</b><span class="who">${nm(names,x.id)}</span><span class="when">${x.t}</span></li>`).join("")}</ol></div>`;
+  return `<div class="cd-rest cd-wait"><span class="lbl">⏳ Waiting list · grab water &amp; make friends 💛</span><ol class="cd-wait-list">${q.map((x,i)=>`<li class="${(mixNext?false:x.k===1)?"soon":""}"><b class="n">${i+1}</b><span class="who">${nm(names,x.id)}</span><span class="when">${x.t}</span></li>`).join("")}</ol></div>`;
 }
 // organiser tools on the court display stay hidden until the PIN or host code is entered (3 minutes)
 const CD_ADMIN_MS = 180000;

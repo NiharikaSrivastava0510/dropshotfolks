@@ -433,9 +433,19 @@ body{background-color:var(--bg);background-image:radial-gradient(color-mix(in sr
 .cd-top .btn.ghost,.rc-top .btn.ghost{background:var(--surface);color:var(--ink)}
 /* photo across the top of each session card */
 .tix-cover{grid-column:1/-1;position:relative;height:130px;overflow:hidden;background:var(--sunk);border-bottom:2.5px solid var(--stk)}
-.tix-cover img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s}
-.tix:hover .tix-cover img{transform:scale(1.04)}
+.tix-cover img{width:100%;height:100%;object-fit:cover;display:block;transform:scale(var(--z,1));transition:transform .35s}
+.tix:hover .tix-cover img{transform:scale(calc(var(--z,1) * 1.04))}
 .tix-cover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,color-mix(in srgb,#3E0C14 55%,transparent))}
 .tix-cover-kind{position:absolute;left:10px;bottom:9px;z-index:1;background:var(--surface);color:var(--k2,#3A1016);font-weight:800;font-size:.75rem;letter-spacing:.05em;text-transform:uppercase;border:2px solid var(--stk);border-radius:999px;padding:3px 10px}
 .tix-cover-fee{position:absolute;right:10px;bottom:9px;z-index:1;background:var(--gold,#E3A82B);color:#3A1016;font-weight:800;border:2px solid var(--stk);border-radius:999px;padding:2px 11px;font-size:.95rem}
 .tix .tix-tick{z-index:1;box-shadow:0 1px 4px rgba(62,12,20,.35)}
+
+/* organiser: card photo picker */
+.pic-prev{max-width:340px;cursor:default;grid-template-columns:1fr}
+.pic-prev:hover{transform:none}
+.pic-prev .tix-cover{border-bottom:0}
+.pic-lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px;margin-top:6px}
+.pic-lib button{all:unset;cursor:pointer;border:2.5px solid var(--line);border-radius:12px;overflow:hidden;aspect-ratio:4/3;background:var(--sunk)}
+.pic-lib button img{width:100%;height:100%;object-fit:cover;display:block}
+.pic-lib button.on,.pic-lib button:focus-visible{border-color:var(--gold-deep,#B8831A);box-shadow:0 0 0 3px color-mix(in srgb,var(--gold,#E3A82B) 55%,transparent)}
+input[type=range]{accent-color:var(--accent,#7A1E2C);padding:0;border:0}

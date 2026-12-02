@@ -1186,11 +1186,49 @@ function whoPlaying(s, opt={}){
 // a club photo across the top of each session card (games: on-court shots, coaching: technique shots); same photo for a session every time
 const CARD_PICS = {games:["court-wide-1","group-high-five","court-wide-2","mixed-doubles","net-high-five","jump-smash"], coach:["backhand-defence","service-ready","ready-stance","eyes-on-shuttle"]};
 const cardPic = x => { const list=CARD_PICS[kindOf(x)]||CARD_PICS.games; let h=0; for(const ch of String(x.date||x.id)) h=(h*31+ch.charCodeAt(0))>>>0; return `../images/cards/${list[h%list.length]}.jpg` };
+const PIC_LIB = ["court-wide-1","court-wide-2","group-high-five","net-high-five","mixed-doubles","jump-smash","jump-reach","net-lunge","court-lunge","court-three","kneel-celebrate","hero-hall","backhand-defence","service-ready","ready-stance","eyes-on-shuttle","shuttles"];
+const clampN = (v,a,b,d) => { v=Number(v); return Number.isFinite(v) ? Math.min(b,Math.max(a,v)) : d };
+// {src, x, y, z} for a session card: the organiser's saved (or being edited) photo, else the automatic one
+function picOf(x, draft){
+  const p = draft || x.pic;
+  if(p && typeof p.src==="string"){
+    const src = p.src.startsWith("lib:") && PIC_LIB.includes(p.src.slice(4)) ? `../images/cards/lib/${p.src.slice(4)}.jpg`
+      : /^data:image\/(jpeg|png|webp);base64,/.test(p.src) ? p.src : null;
+    if(src) return {src, x:clampN(p.x,0,100,50), y:clampN(p.y,0,100,40), z:clampN(p.z,1,3,1)};
+  }
+  return {src:cardPic(x), x:50, y:50, z:1};
+}
+const picImg = (x, draft, id="") => { const p=picOf(x,draft); return `<img ${id?`id="${id}"`:""} src="${esc(p.src)}" alt="" loading="lazy" decoding="async" style="object-position:${p.x}% ${p.y}%;transform-origin:${p.x}% ${p.y}%;--z:${p.z}">` };
+// organiser: choose and adjust a session's card photo
+function picPanel(s){
+  const d=S.picDraft?.[s.id], p=d || s.pic || null, cur=picOf(s,d);
+  const libSel = p?.src?.startsWith("lib:") ? p.src.slice(4) : null;
+  return `<div style="display:grid;gap:12px">
+    <p class="muted" style="font-size:.88rem;margin:0">The photo across the top of this session's card on the booking page. ${s.pic?"<b>Custom photo set.</b>":"Right now it's picked automatically."}</p>
+    <div class="pic-prev tix"><span class="tix-cover">${picImg(s,d,"picprev-"+s.id)}<span class="tix-cover-kind">${kindOf(s)==="games"?"🏸 Games":"🎯 Coaching"}</span>${feeOf(s)?`<span class="tix-cover-fee">${esc(feeOf(s))}</span>`:""}</span></div>
+    <div><span class="lbl">Choose a club photo</span><div class="pic-lib">${PIC_LIB.map(n=>`<button type="button" class="${n===libSel?"on":""}" data-picpick="${esc(s.id)}|${n}" aria-pressed="${n===libSel}" title="${n.replace(/-/g," ")}"><img src="../images/cards/lib/${n}.jpg" alt="${n.replace(/-/g," ")}" loading="lazy"></button>`).join("")}</div></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><label class="btn small" for="picup-${esc(s.id)}">⬆️ Upload your own photo</label><input id="picup-${esc(s.id)}" data-picup="${esc(s.id)}" type="file" accept="image/*" hidden><span class="muted" style="font-size:.82rem">e.g. a venue photo. It's shrunk to load fast.</span></div>
+    <div class="grid2">
+      <label class="f">↔️ Left – right<input type="range" min="0" max="100" value="${cur.x}" data-picadj="${esc(s.id)}" data-k="x"></label>
+      <label class="f">↕️ Up – down<input type="range" min="0" max="100" value="${cur.y}" data-picadj="${esc(s.id)}" data-k="y"></label>
+      <label class="f">🔍 Zoom<input type="range" min="1" max="3" step="0.05" value="${cur.z}" data-picadj="${esc(s.id)}" data-k="z"></label>
+    </div>
+    <label class="row" style="gap:6px"><input type="checkbox" style="width:auto" id="pic-all-${esc(s.id)}"> Use this photo for every upcoming ${esc(slotLabel(s))} session</label>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn small primary" data-picsave="${esc(s.id)}" ${d?"":"disabled"}>Save photo</button>${d?`<button class="btn small ghost" data-picundo="${esc(s.id)}">Undo changes</button>`:""}${s.pic?`<button class="btn small ghost danger" data-picreset="${esc(s.id)}">Back to automatic</button>`:""}</div>
+  </div>`;
+}
+// an uploaded photo, shrunk so the longest side is at most 900px (JPEG)
+function toCover(file){
+  return new Promise((res,rej)=>{ const img=new Image();
+    img.onload=()=>{ const r=Math.min(1,900/Math.max(img.width,img.height)), c=document.createElement("canvas"); c.width=Math.round(img.width*r); c.height=Math.round(img.height*r);
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height); let q=.72, out=c.toDataURL("image/jpeg",q); while(out.length>260000 && q>.35){ q-=.1; out=c.toDataURL("image/jpeg",q) } URL.revokeObjectURL(img.src); res(out) };
+    img.onerror=rej; img.src=URL.createObjectURL(file) });
+}
 function ticket(x, o){
   const v=venueOf(x), d=new Date(x.date+"T12:00:00"), fee=feeOf(x), k=kindOf(x), pct=o.places>0 ? Math.min(100, Math.round((o.places-Math.max(0,o.left))*100/o.places)) : 100;
   const beg = x.id===S.begId && !o.checked && !o.disabled;   // the next session nobody's picked yet asks to be tapped
   return `<label class="tix k-${k} ${o.checked?"on":""} ${o.disabled?"off":""} ${beg?"beg":""}">${beg?`<span class="beg-tag" aria-hidden="true">👆 Next up · tap me!</span>`:""}<input type="checkbox" id="pick-${x.id}" data-pick="${x.id}" ${o.disabled?"disabled":""} ${o.checked?"checked":""} aria-label="${esc(fmtLong(x.date))} ${esc(x.title||"session")}">
-    <span class="tix-cover"><img src="${cardPic(x)}" alt="" loading="lazy" decoding="async"><span class="tix-cover-kind">${k==="games"?"🏸 Games":"🎯 Coaching"}</span>${fee?`<span class="tix-cover-fee">${esc(fee)}</span>`:""}</span>
+    <span class="tix-cover">${picImg(x)}<span class="tix-cover-kind">${k==="games"?"🏸 Games":"🎯 Coaching"}</span>${fee?`<span class="tix-cover-fee">${esc(fee)}</span>`:""}</span>
     <span class="tix-stub"><b>${esc(d.toLocaleDateString("en-GB",{weekday:"short"}))}</b><span class="d">${d.getDate()}</span><span>${esc(d.toLocaleDateString("en-GB",{month:"short"}))}</span></span>
     <span class="tix-body">
       <b class="tix-title">${esc(x.title||"Session")}</b>
@@ -1862,13 +1900,14 @@ function adminSession(s){
     ${(()=>{ const want=S.players.filter(p=>(p.remind||[]).includes(slotKey(s)) && p.email && !S.bookings.some(b=>b.sessionId===s.id && b.playerId===p.id && b.status!=="cancelled")).length;
       const tiles=[["bkl","👥","Bookings",`${booked}/${places}${cnt("waitlist")?` · ${cnt("waitlist")} waiting`:""}`],["wl","⏳","Waiting list",cnt("waitlist")?`${cnt("waitlist")} waiting`:"nobody waiting"],["addp","➕","Add a player","registered or walk-in"],["ci","✅","Check-in",`${here} of ${booked} here`],["rc","🛎️","Reception","check-in screen at the door"],
         ["mail","📧","Emails",want?`${want} want a reminder`:s.remindedAt?"reminder sent ✓":"reminder, rules"],["rot","🔄","Rotation",`${Number(s.gameMins)||GAME_MINS} min games · ${s.rotMode==="clock"?"timer":"by score"}`],["pr","🤝","Partners",`${(s.pairs||[]).length} pair${(s.pairs||[]).length===1?"":"s"}`],
-        ["es","✏️","Edit session","time, venue, courts, fee"],["hc","🔑","Host code",S.secrets[s.id]?"set":"not set"],["rp","🛎️","Reception PIN",s.rcPinHash?"set":"not set"],["set","⚙️","Close or cancel",s.open===false?"booking closed":"booking open"]];
+        ["es","✏️","Edit session","time, venue, courts, fee"],["hc","🔑","Host code",S.secrets[s.id]?"set":"not set"],["rp","🛎️","Reception PIN",s.rcPinHash?"set":"not set"],["pic","🖼️","Card photo",s.pic?"custom":"automatic"],["set","⚙️","Close or cancel",s.open===false?"booking closed":"booking open"]];
       const cur=sactOf(s);
       return `<div class="acts">${tiles.map(([k,ic,t,sub])=>`<button type="button" class="act ${k===cur?"on":""} ${(k==="mail"&&want)||(k==="wl"&&courtsOf(s).some(c=>freeOn(s,c)>0&&waitersOn(s,c).length))?"ping":""}" data-sact="${esc(s.id)}|${k}" aria-pressed="${k===cur}"><span class="act-ic">${ic}</span><b>${t}</b><span>${esc(sub)}</span></button>`).join("")}</div>
       <div class="act-panel">${{
         bkl:`<div class="tbl"><table><thead><tr><th>Player</th><th>Ref</th><th>Status</th><th>Court</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>${cancelled?`<details class="sub" id="canc-${s.id}"><summary><b>Cancelled</b> <span class="muted">(${cancelled})</span></summary><div class="sub-body" style="display:grid;gap:6px">${inS.filter(b=>b.status==="cancelled").map(b=>`<div class="row" style="justify-content:space-between"><span>${esc(b.name)} · Court ${esc(b.court)}</span><span class="row"><button class="btn small" data-restore="${esc(b.id)}">Restore</button><button class="btn small ghost danger" data-bdel="${esc(b.id)}">Delete</button></span></div>`).join("")}</div></details>`:""}`,
         wl:waitPanel(s),
         rot:rotPanel(s),
+        pic:picPanel(s),
         addp:`      <div class="grid2 sub-body">
         <label class="f">Player<input id="ap-name-${s.id}" list="ap-list-${s.id}" data-apsearch="${esc(s.id)}" placeholder="Search registered players, or type a new name" autocomplete="off"></label>
         <datalist id="ap-list-${s.id}">${S.players.filter(p=>!S.bookings.some(b=>b.sessionId===s.id && b.playerId===p.id && b.status!=="cancelled")).slice().sort((a,b)=>String(a.name).localeCompare(b.name)).map(p=>`<option value="${esc(apLabel(p))}"></option>`).join("")}</datalist>
@@ -2348,6 +2387,10 @@ function apFind(typed){
   return byName.length===1 ? byName[0] : null;
 }
 document.addEventListener("input", e=>{
+  const pa=e.target.dataset?.picadj; if(pa){ const s=S.sessions.find(x=>x.id===pa); if(!s) return; const base=S.picDraft?.[pa]||s.pic||{src:"lib:"+(cardPic(s).match(/cards\/([\w-]+)\.jpg/)||[])[1], x:50,y:50,z:1};
+    const d={...base, [e.target.dataset.k]:Number(e.target.value)}; S.picDraft={...(S.picDraft||{}), [pa]:d};
+    const im=document.getElementById("picprev-"+pa), p=picOf(s,d); if(im){ im.style.objectPosition=`${p.x}% ${p.y}%`; im.style.transformOrigin=`${p.x}% ${p.y}%`; im.style.setProperty("--z",p.z) }
+    const sv=document.querySelector(`[data-picsave="${pa}"]`); if(sv) sv.disabled=false; return }
   if(e.target.id==="rc-q"){ render(); clearTimeout(S.rcErrT);
     S.rcErrT=setTimeout(()=>{ const q=String($("#rc-q")?.value||"").trim().toLowerCase(); if(q.length>=2 && document.querySelector(".rc-err") && S.rcErrQ!==q){ S.rcErrQ=q; sfx("error",true); try{ navigator.vibrate?.(200) }catch{} } },700);
     return }
@@ -2693,6 +2736,15 @@ document.addEventListener("click", async e=>{
     if(s) wlPing("freed", s.id); toast(`Released ${ls2.length} place${ls2.length>1?"s":""} ✓`); return }
   if(ds.spamrm && S.isAdmin){ await spamRemove(ds.spamrm); return }
   if(ds.sact && ds.sact.endsWith("|rc")){ const b2=document.createElement("button"); b2.dataset.rcopen=ds.sact.split("|")[0]; document.body.appendChild(b2); b2.click(); b2.remove(); return }
+  if(ds.picpick){ const [sid,n]=ds.picpick.split("|"); const s=S.sessions.find(x=>x.id===sid); if(!s) return;
+    const old=S.picDraft?.[sid]||s.pic||{}; S.picDraft={...(S.picDraft||{}), [sid]:{src:"lib:"+n, x:old.src?.startsWith("lib:")||old.src?.startsWith("data:")?clampN(old.x,0,100,50):50, y:40, z:1}}; render(); return }
+  if(ds.picundo){ delete (S.picDraft||{})[ds.picundo]; render(); return }
+  if(ds.picsave && S.isAdmin){ const sid=ds.picsave, s=S.sessions.find(x=>x.id===sid), d=S.picDraft?.[sid]; if(!s||!d) return;
+    const pic={src:d.src, x:clampN(d.x,0,100,50), y:clampN(d.y,0,100,40), z:clampN(d.z,1,3,1)}, all=$(`#pic-all-${sid}`)?.checked;
+    const {id,...body}=s; if(!await save("sessions",id,{...body,pic},"Card photo saved ✓")) return; delete S.picDraft[sid];
+    if(all){ const same=upcoming().filter(x=>x.id!==sid && slotKey(x)===slotKey(s)); for(const x of same){ const {id:xid,...xb}=x; await save("sessions",xid,{...xb,pic}) } toast(`Photo used for ${same.length+1} sessions`) }
+    render(); return }
+  if(ds.picreset && S.isAdmin){ const s=S.sessions.find(x=>x.id===ds.picreset); if(!s) return; arm(t,"Tap again to go back to automatic",async()=>{ const {id,pic:_p,...body}=s; delete (S.picDraft||{})[id]; await save("sessions",id,body,"Back to the automatic photo") }); return }
   if(ds.sact){ const [sid,k]=ds.sact.split("|"); S.sact={...(S.sact||{}), [sid]:k}; if(k!=="pr") S.pairPick=null; render(); return }
   if(ds.cancsess){ await cancelSessions([ds.cancsess]); return }
   if(ds.selcanc){ if(S.sel?.size) await cancelSessions([...S.sel]); return }
@@ -2701,6 +2753,8 @@ document.addEventListener("click", async e=>{
   if(ds.seldel){ if(S.sel?.size) await deleteSessions([...S.sel]); return }
 });
 document.addEventListener("change", async e=>{
+  if(e.target.dataset?.picup && S.isAdmin){ const sid=e.target.dataset.picup, f=e.target.files?.[0]; if(!f) return;
+    try{ const src=await toCover(f); S.picDraft={...(S.picDraft||{}), [sid]:{src, x:50, y:50, z:1}}; render(); toast("Photo added. Adjust it, then press Save photo") }catch{ toast("That file isn't a photo we can use. Try a JPG or PNG.") } return }
   const t=e.target;
   const m=/^(rq|gq|q)(\d+)$/.exec(t.name||"");
   if(m && QUIZ[Number(m[2])]?.multi){ const target = m[1]==="rq"?S.reg.ans : m[1]==="gq"?S.gq : S.quiz, qi=Number(m[2]);

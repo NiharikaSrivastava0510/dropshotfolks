@@ -1097,8 +1097,9 @@ function viewBook(){
   const bookable = sid => { const x=ups.find(y=>y.id===sid); return x && x.open!==false && courtFor(x,lv.code) && !S.bookings.some(b=>b.sessionId===sid && b.playerId===p.id && b.status!=="cancelled") };
   [...S.picks].forEach(id=>{ if(!bookable(id)) S.picks.delete(id) });
   const nPick = S.picks.size;
+  if(S.payStep) return payStepPanel(S.payStep);
   let html = "";
-  if(S.result) html += `<div class="banner ${S.result.ok?"ok":"warn"}"><div class="grow"><b>${esc(S.result.title)}</b><ul>${S.result.lines.map(l=>`<li>${l}</li>`).join("")}</ul></div><button class="btn small" data-go="mine">Go to payment</button></div>`;
+  if(S.result) html += `<div class="banner ${S.result.ok?"ok":"warn"}"><div class="grow"><b>${esc(S.result.title)}</b><ul>${S.result.lines.map(l=>`<li>${l}</li>`).join("")}</ul></div><button class="btn small" data-go="mine">See my bookings</button></div>`;
   if(!ups.length) return html + `<section class="panel"><h2>Book a session</h2><div class="empty">No sessions are open yet. They'll appear here as soon as the organiser adds them.</div></section>`;
   html += ticker(ups) + `<section class="panel">
     <details class="rulesbox" id="rulesBox"><summary>📜 Session rules</summary><div class="rules-t">${htmlText(S.cfg.rules||DEFAULT_RULES)}${[...new Map(ups.filter(x=>x.rules).map(x=>[(x.title||"")+x.rules,x])).values()].map(x=>`<p><b>${esc(x.title||"This session")}</b><br>${htmlText(x.rules)}</p>`).join("")}</div></details>
@@ -2047,6 +2048,50 @@ async function emailWaiters(s){
 
 /* ---------- actions ---------- */
 function addLog(b,text){ return {...b, log:[...(b.log||[]), {at:nowIso(), text}]} }
+// what pressing Book would do: places (to pay for now) and waiting lists (nothing to pay)
+function bookPlan(){
+  const p=meP(); if(!p) return null;
+  const ids=[...S.picks]; if(!ids.length){ toast("Tick at least one session"); return null }
+  const rows=[]; let total=0, unknownFee=false;
+  for(const sid of ids){ const s=S.sessions.find(x=>x.id===sid); if(!s) continue;
+    const taken={}, used=c=>(taken[c] ??= activeIn(s.id,c).length);
+    const pickCourt=lvl=>{ const cs=courtsOf(s).filter(c=>courtLevels(s,c).includes(lvl)); return cs.find(c=>used(c)<cap(s,c)) ?? cs[0] ?? null };
+    const fee=feeNum(s), who=[];
+    const add=(label,lvl,already)=>{ if(already) return; const c=pickCourt(lvl); if(!c) return; const full=used(c)>=cap(s,c); if(!full) taken[c]++;
+      who.push({label, court:c, full}); if(!full){ if(Number.isFinite(fee)&&fee>0) total+=fee; else unknownFee=true } };
+    add("You", p.level, S.bookings.some(b=>b.id===`${s.id}_${p.id}` && b.status!=="cancelled"));
+    S.guests.forEach(g=>add(g.name, g.level, false));
+    if(who.length) rows.push({s, who, fee});
+  }
+  const first=rows[0]?.s;
+  return {ids, guests:S.guests.map(g=>({...g})), rows, total:Math.round(total*100)/100, unknownFee, ref:first?payRef(p.name,first):""};
+}
+// step 2 of booking: pay, then confirm, and only then are the places booked
+function payStepPanel(g){
+  const c=S.cfg, amt="£"+g.total.toFixed(2).replace(/\.00$/,""), places=g.rows.reduce((n,r)=>n+r.who.filter(w=>!w.full).length,0);
+  const all=[c.accountName&&`Name: ${c.accountName}`, c.sortCode&&`Sort code: ${c.sortCode}`, c.accountNumber&&`Account number: ${c.accountNumber}`, `Amount: ${amt}`, `Reference: ${g.ref}`].filter(Boolean).join("\n");
+  return `<section class="panel paystep">
+    <div><span class="lbl">Step 2 of 2</span><h2>💳 Pay to book your place${places>1?"s":""}</h2>
+      <p class="muted">Your place${places>1?"s are":" is"} booked once you've paid and tapped <b>I've paid</b> below.</p></div>
+    <div style="display:grid;gap:8px">${g.rows.map(r=>`<div class="bk" style="gap:4px"><b>${esc(fmtLong(r.s.date))} · ${esc(r.s.start)}–${esc(r.s.end)}</b>
+      ${r.who.map(w=>`<span>${esc(w.label)}: Court ${w.court}${w.full?` <span class="chip st-waitlist">full · waiting list, nothing to pay</span>`:` · ${Number.isFinite(r.fee)&&r.fee>0?"£"+String(r.fee).replace(/\.00$/,""):esc(feeOf(r.s)||"")}`}</span>`).join("")}</div>`).join("")}</div>
+    <p style="font-size:1.15rem;margin:0"><b>Total to pay: ${amt}</b></p>
+    <p class="muted" style="margin:0">Pay by bank transfer from your banking app, using this reference so we can match it.</p>
+    <dl class="paybox">
+      ${c.accountName?`<dt>Name</dt><dd>${esc(c.accountName)}</dd><span></span>`:""}
+      ${c.bankName?`<dt>Bank</dt><dd>${esc(c.bankName)}</dd><span></span>`:""}
+      ${c.sortCode?`<dt>Sort code</dt><dd class="sel">${esc(c.sortCode)}</dd><button class="btn small ghost" data-copy="${esc(c.sortCode)}">Copy</button>`:""}
+      ${c.accountNumber?`<dt>Account</dt><dd class="sel">${esc(c.accountNumber)}</dd><button class="btn small ghost" data-copy="${esc(c.accountNumber)}">Copy</button>`:""}
+      <dt>Amount</dt><dd class="sel">${amt}</dd><button class="btn small ghost" data-copy="${amt}">Copy</button>
+      <dt>Reference</dt><dd class="sel">${esc(g.ref)}</dd><button class="btn small ghost" data-copy="${esc(g.ref)}">Copy</button>
+    </dl>
+    ${c.accountNumber?`<div class="row"><button class="btn small" data-copy="${esc(all)}">Copy all payment details</button></div>`:""}
+    ${c.payLink?`<div class="row"><a class="btn" href="${esc(c.payLink)}" target="_blank" rel="noopener">Pay online</a></div>`:""}
+    ${!c.accountNumber && !c.payLink?`<p class="muted">The organiser hasn't added payment details yet. Check Venue &amp; contact or message them.</p>`:""}
+    <div class="row" style="gap:10px;flex-wrap:wrap"><button class="btn primary" data-paydone="1">✅ I've paid ${amt} · book my place${places>1?"s":""}</button><button class="btn ghost" data-payback="1">← Back</button></div>
+    <p class="muted" style="font-size:.85rem;margin:0">Only tap this once the transfer has gone. The organiser checks every payment.</p>
+  </section>`;
+}
 async function bookSelected(opt={}){
   const p=meP(); if(!p) return;
   const ids=opt.ids||[...S.picks], guests=opt.guests||S.guests;
@@ -2063,8 +2108,9 @@ async function bookSelected(opt={}){
       let b={...body, sessionId:s.id, court, status: full?"waitlist":"awaiting", ref:payRef(p.name,s), createdAt:nowIso(), log:[]};
       b=addLog(b, full?`Court ${court} is full. On the waiting list.`:`Place held on Court ${court}. Please pay to confirm.`);
       if(!await save("bookings",id,b)) { ok=false; lines.push(`${fmtDate(s.date)}: couldn't book ${esc(label)}`); return }
+      if(!full && opt.paid) await save("bookings",id,addLog({...b,status:"paid"},"Paid when booking. The organiser will check the payment."));
       if(!full) taken[court]++; else wlPing("join", s.id);
-      lines.push(`${fmtDate(s.date)} · ${esc(label)}: Court ${court} — ${full?"full, added to the waiting list":"place held, pay to confirm"}`);
+      lines.push(`${fmtDate(s.date)} · ${esc(label)}: Court ${court} — ${full?"full, added to the waiting list (nothing to pay unless a place opens)":opt.paid?"booked ✓ payment sent":"place held, pay to confirm"}`);
       if(full) ok=false;
     };
     const myId=`${s.id}_${p.id}`;
@@ -2080,9 +2126,9 @@ async function bookSelected(opt={}){
       await place(gid, {playerId:`guest-${p.id}-${k}`, hostId:p.id, name:`${g.name} (guest of ${p.name.split(" ")[0]})`, level:g.level, ...(g.ans?{quiz:packQuiz(g.ans)}:{})}, gCourt, g.name);
     }
   }
-  if(opt.ids){ toast(lines.join(" · ").replace(/<[^>]+>/g,"")||"Done"); if(ok){ burst(); sfx("match") } render(); return }
+  if(opt.ids && !opt.fromBook){ toast(lines.join(" · ").replace(/<[^>]+>/g,"")||"Done"); if(ok){ burst(); sfx("match") } render(); return }
   S.guests=[]; S.gq={}; S.picks.clear(); savePicks();
-  S.result={ok, title: ok?"You're booked in. Pay to confirm your places.":"Booking done, with some notes:", lines};
+  S.result={ok, title: ok?(opt.paid?"You're booked in 🎉 The organiser will confirm once your payment arrives.":"You're booked in. Pay to confirm your places."):"Booking done, with some notes:", lines};
   if(ok){ burst(); sfx("match") }
   render(); window.scrollTo({top:0,behavior:"smooth"});
 }
@@ -2141,7 +2187,11 @@ document.addEventListener("click", async e=>{
   if(ds.go){ e.preventDefault(); S.tab=ds.go; render(); window.scrollTo({top:0}); return }
   if(ds.golive){ e.preventDefault(); S.liveSess=ds.golive; S.tab="live"; render(); window.scrollTo({top:0}); return }
   if(ds.live){ S.liveSess=ds.live; render(); return }
-  if(t.id==="bookSel"){ t.disabled=true; await bookSelected(); t.disabled=false; return }
+  if(t.id==="bookSel"){ const plan=bookPlan(); if(!plan) return;
+    if(plan.total>0){ S.payStep=plan; render(); window.scrollTo({top:0,behavior:"smooth"}); return }   // pay first, then book
+    t.disabled=true; await bookSelected(); t.disabled=false; return }
+  if(ds.paydone){ t.disabled=true; const g=S.payStep; S.payStep=null; await bookSelected({paid:true, ids:g.ids, guests:g.guests, fromBook:true}); t.disabled=false; return }
+  if(ds.payback){ S.payStep=null; render(); return }
   if(t.id==="addGuest"){
     if(S.guests.length>=MAX_GUESTS){ toast(`You can bring up to ${MAX_GUESTS} friends`); return }
     const g=readGuest("g"); if(!g) return;

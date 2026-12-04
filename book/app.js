@@ -193,6 +193,7 @@ const S = {
   gq: {}, guests: [],               // guest questions and guests waiting to be booked
   liveSess: null, result: null, liveKey: "",
   ftype: ls.get("dsf:ftype","all"),   // session filter chips on the Book page
+  coachNotes: {},   // players' notes for the coach, by booking id (private)
   picks: new Set(ls.get("dsf:picks",[])),   // sessions ticked but not booked yet (kept through sign-in)
   qpos: {}, qfb: {}, fx: ls.get("dsf:fx", true),                // level quiz: card on screen and last answer feedback, per quiz
   rotEdit: {}, pedit: null,         // organiser: game being edited per court, player being edited
@@ -952,9 +953,30 @@ function orgReception(){
     <p class="muted" style="font-size:.85rem"><b>📺 Court display</b> shows the rotation on a laptop or tablet in the hall, one big tab per court: swipe, use the ← → keys, or turn on auto-cycle. It's locked with a PIN too.</p>
     <p class="muted" style="font-size:.85rem">Opening it puts the device in <b>display mode</b>: players can only check in. You choose a 4-digit PIN, and you need it to leave. For a host's own device, they open Host view with the session code and tap Open reception screen there.</p></section>`;
 }
+// players' notes for the coach (private: only the organiser, the coach with the Coach code, and the player can read them)
+function coachList(s, org){
+  const bk=S.bookings.filter(b=>b.sessionId===s.id && ACTIVE.includes(b.status)).sort((a,b)=>String(a.name).localeCompare(b.name));
+  const wait=S.bookings.filter(b=>b.sessionId===s.id && b.status==="waitlist").length;
+  if(!bk.length) return `<div class="empty">No one's booked yet.</div>`;
+  return `<div class="coach-list">${bk.map(b=>{ const n=S.coachNotes[b.hostId ? `${b.sessionId}_${b.hostId}` : b.id], own=!b.hostId;
+      return `<div class="coach-row ${n?.health?"has-health":""}">${avatar(b.playerId,b.name,"lg")}<div class="grow"><div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><b>${esc(b.name)}</b> ${lvChip(b.level)} ${b.hostId?'<span class="chip st-waitlist">guest</span>':""}</div>
+        ${own ? (n ? `<div class="cn-line"><span class="lbl">🩹 Injuries / conditions</span><span>${n.health?esc(n.health):'<span class="muted">None</span>'}</span></div>
+          <div class="cn-line"><span class="lbl">📝 Notes</span><span>${n.notes?esc(n.notes):'<span class="muted">None</span>'}</span></div>
+          <div class="muted" style="font-size:.8rem">${n.waiver?"✅ Agreed to the injury terms":"⚠️ Didn't agree to the injury terms"}</div>`
+          : `<div class="muted" style="font-size:.85rem">No notes${org?" (booked before notes were asked, or added by the organiser)":""}</div>`)
+          : `<div class="muted" style="font-size:.85rem">Friend of ${esc(shortName(S.bookings.find(x=>x.sessionId===b.sessionId&&x.playerId===b.hostId)?.name||""))}; see their notes</div>`}
+      </div></div>` }).join("")}</div>${wait?`<p class="muted" style="font-size:.85rem">${wait} on the waiting list.</p>`:""}`;
+}
+function viewCoach(s){
+  const v=venueOf(s);
+  return `<section class="panel"><div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px"><div><span class="lbl">Coach view · ${esc(s.title||"Train & Play")}</span><h2>${fmtLong(s.date)} · ${esc(s.start)}–${esc(s.end)}</h2><p class="muted">${esc(v.venue||"")}</p></div><button class="btn small ghost" data-kexit="1">Close coach view</button></div>
+    <p class="muted" style="font-size:.88rem">Everyone booked, with any injuries or conditions they told us about and their notes for you. Please keep this private.</p>
+    ${coachList(s,false)}</section>`;
+}
 function viewCourt(){
   if(!S.loaded) return `<section class="panel"><div class="empty loading">Loading…</div></section>`;
   const s = S.kiosk && S.sessions.find(x=>x.id===S.kiosk);
+  if(s && canRun(s) && kindOf(s)==="coach") return viewCoach(s);
   if(!s || !canRun(s)) return `<section class="panel"><div><h2>Host view</h2><p class="muted">For whoever is hosting the session. Enter the code the organiser gives you. Once it's open on this device you can check people in, enter scores and see the rotation for that session.</p></div>
     <div class="row" style="max-width:440px;flex-wrap:nowrap"><input id="k-code" placeholder="Session code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" style="text-transform:uppercase;letter-spacing:.2em;font-family:var(--mono)"><button class="btn primary" data-kopen="1">Open</button></div></section>`;
   const r=rotInfo(s), v=venueOf(s);
@@ -1550,7 +1572,8 @@ function bookingCard(b,s){
     ${b.status==="waitlist"?(freeOn(s,b.court)>0&&!past?`<div class="banner ok"><div class="grow"><b>🎉 A place is free on Court ${esc(b.court)}!</b> The first person on the waiting list to take it gets it.</div><button class="btn small primary" data-takeplace="${esc(b.id)}">Take the place</button></div>`:`<p class="muted">This court is full. If someone cancels, you'll get an email, and the first person to tap Take the place gets it.</p>`):""}
     ${b.status==="paid"?`<p class="muted">Thanks. The organiser will confirm once the payment arrives.</p>`:""}
     ${isGuest&&b.status==="awaiting"&&!ownPay?`<p class="muted">Paid together with your own place for this session.</p>`:""}
-    ${pay}${games}${cal}${guestAdd(b,s,past)}
+    ${!isGuest && kindOf(s)==="coach" && S.coachNotes[b.id] ? `<div class="coach-mine"><span class="lbl">🩹 Sent to your coach</span><span>Injuries / conditions: ${esc(S.coachNotes[b.id].health||"none")}</span><span>Notes: ${esc(S.coachNotes[b.id].notes||"none")}</span></div>` : ""}
+    ${pay}${kindOf(s)==="coach"?"":games}${cal}${guestAdd(b,s,past)}
     <div class="log">${(b.log||[]).slice().reverse().map(e=>`<span>${fmtStamp(e.at)} — ${esc(e.text)}</span>`).join("")}</div>
     ${!past && b.status!=="cancelled"?`<div class="row"><button class="btn small ghost danger" data-cancel="${esc(b.id)}">Cancel ${isGuest?"guest":"booking"}</button><span class="muted" style="font-size:.82rem">${esc(S.cfg.policy)}</span></div>`:""}
   </div>`;
@@ -1920,6 +1943,12 @@ function adminSession(s){
       const tiles=[["bkl","👥","Bookings",`${booked}/${places}${cnt("waitlist")?` · ${cnt("waitlist")} waiting`:""}`],["wl","⏳","Waiting list",cnt("waitlist")?`${cnt("waitlist")} waiting`:"nobody waiting"],["addp","➕","Add a player","registered or walk-in"],["ci","✅","Check-in",`${here} of ${booked} here`],["rc","🛎️","Reception","check-in screen at the door"],
         ["mail","📧","Emails",want?`${want} want a reminder`:s.remindedAt?"reminder sent ✓":"reminder, rules"],["rot","🔄","Rotation",`${Number(s.gameMins)||GAME_MINS} min games · ${s.rotMode==="clock"?"timer":"by score"}`],["pr","🤝","Partners",`${(s.pairs||[]).length} pair${(s.pairs||[]).length===1?"":"s"}`],
         ["es","✏️","Edit session","time, venue, courts, fee"],["hc","🔑","Host code",S.secrets[s.id]?"set":"not set"],["rp","🛎️","Reception PIN",s.rcPinHash?"set":"not set"],["pic","🖼️","Card photo",s.pic?"custom":"automatic"],["set","⚙️","Close or cancel",s.open===false?"booking closed":"booking open"]];
+      // Train & Play (coaching): only what a coaching session needs, a Coach code, and the players' notes for the coach
+      if(kindOf(s)==="coach"){ const keepK=["bkl","wl","addp","mail","es","hc","pic","set"], nNotes=S.bookings.filter(b=>b.sessionId===s.id&&ACTIVE.includes(b.status)&&!b.hostId&&S.coachNotes[b.id]).length;
+        for(let i=tiles.length-1;i>=0;i--) if(!keepK.includes(tiles[i][0])) tiles.splice(i,1);
+        tiles.forEach(x=>{ if(x[0]==="hc"){ x[2]="Coach code" } });
+        tiles.splice(3,0,["cn","🩹","Player notes",nNotes?`${nNotes} from players`:"injuries & notes"]);
+        if(!tiles.some(x=>x[0]===sactOf(s))) S.sact={...(S.sact||{}), [s.id]:"bkl"} }
       const cur=sactOf(s);
       return `<div class="acts">${tiles.map(([k,ic,t,sub])=>`<button type="button" class="act ${k===cur?"on":""} ${(k==="mail"&&want)||(k==="wl"&&courtsOf(s).some(c=>freeOn(s,c)>0&&waitersOn(s,c).length))?"ping":""}" data-sact="${esc(s.id)}|${k}" aria-pressed="${k===cur}"><span class="act-ic">${ic}</span><b>${t}</b><span>${esc(sub)}</span></button>`).join("")}</div>
       <div class="act-panel">${{
@@ -1971,7 +2000,8 @@ function adminSession(s){
         rp:`<div style="display:grid;gap:10px"><p class="muted" style="margin:0;font-size:.9rem">A new 4-digit PIN for this session's reception screen: leaving it, Show all names and Undo check-in. Host codes don't work there. Give it only to whoever runs reception.</p>
           <div class="row code-row">${rcPin(s.id)?`<b class="code">${esc(rcPin(s.id))}</b><button class="btn small" data-copy="${esc(rcPin(s.id))}">Copy</button>`:s.rcPinHash?`<span class="chip st-confirmed">Set</span>`:`<span class="chip st-waitlist">Not set yet</span>`}<button class="btn small ${s.rcPinHash?"ghost":"primary"}" data-rpnew="${esc(s.id)}">🎲 ${s.rcPinHash?"New PIN":"Make a PIN"}</button></div>
           <div class="row" style="gap:8px;align-items:end"><label class="f" style="max-width:180px">Or type your own<input id="rp-${esc(s.id)}" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="4 numbers" style="letter-spacing:.3em;font-family:var(--mono)"></label><button class="btn small" data-rpsave="${esc(s.id)}">Save</button></div></div>`,
-        hc:`<div class="row code-row">${S.secrets[s.id]?`<b class="code">${esc(S.secrets[s.id])}</b><button class="btn small" data-copy="${esc(S.secrets[s.id])}">Copy</button><button class="btn small ghost" data-newcode="${esc(s.id)}">New code</button>`:`<button class="btn small primary" data-newcode="${esc(s.id)}">Create code</button>`}</div><p class="muted" style="font-size:.82rem">Give it to whoever runs the court-side device. A new code locks out devices using the old one.</p>`,
+        cn:coachList(s,true),
+        hc:`${kindOf(s)==="coach"?`<p class="muted" style="font-size:.88rem;margin:0 0 6px">Give this to the coach. They open <b>Host view</b> on their phone, type the code, and see each player's name, injuries or conditions, and notes.</p>`:""}<div class="row code-row">${S.secrets[s.id]?`<b class="code">${esc(S.secrets[s.id])}</b><button class="btn small" data-copy="${esc(S.secrets[s.id])}">Copy</button><button class="btn small ghost" data-newcode="${esc(s.id)}">New code</button>`:`<button class="btn small primary" data-newcode="${esc(s.id)}">Create code</button>`}</div><p class="muted" style="font-size:.82rem">Give it to whoever runs the court-side device. A new code locks out devices using the old one.</p>`,
         set:`<div class="row">${v.address?`<span class="muted" style="flex-basis:100%">📍 ${esc(v.address)}</span>`:""}<button class="btn small" data-toggle="${s.id}">${s.open===false?"🔓 Open booking":"🔒 Close booking"}</button>${s.cancelled?`<span class="chip st-cancelled">Cancelled</span>`:`<button class="btn small ghost danger" data-cancsess="${s.id}">Cancel session</button>`}<button class="btn small ghost danger" data-delsess="${s.id}">Delete session</button></div><p class="muted" style="font-size:.85rem">Close booking stops new bookings. Cancel keeps the session but tells everyone booked. Delete removes it.</p>`
       }[cur]}</div>` })()}
     <textarea id="msg-${s.id}" rows="6" hidden readonly></textarea>
@@ -2306,7 +2336,7 @@ function bookPlan(){
     if(who.length) rows.push({s, who, fee});
   }
   const first=rows[0]?.s;
-  return {ids, guests:S.guests.map(g=>({...g})), rows, total:Math.round(total*100)/100, unknownFee, ref:first?payRef(p.name,first):""};
+  return {ids, guests:S.guests.map(g=>({...g})), rows, total:Math.round(total*100)/100, unknownFee, ref:first?payRef(p.name,first):"", coach:rows.some(r=>kindOf(r.s)==="coach")};
 }
 // "complete your profile" until the player has added a photo (every player page)
 function profileBanner(){
@@ -2342,6 +2372,16 @@ function photoStepPanel(p){
     <div class="row" style="gap:14px;align-items:center">${avatar(p.id,p.name,"lg")}<label class="btn primary" for="photoBook">📷 Choose a photo</label><input id="photoBook" type="file" accept="image/*" hidden><button class="btn ghost" data-photoback="1">← Back</button></div>
     <p class="muted" style="font-size:.85rem;margin:0">A clear photo of your face works best. You can change it any time in My bookings.</p></section>`;
 }
+// coaching sessions: injuries/conditions, notes for the coach, and the injury terms (must be ticked)
+const INJURY_TERMS = "I understand that I take part at my own risk and that Dropshot Folks does not accept responsibility for any injury, unless it is caused by Dropshot Folks' negligence.";
+function coachForm(s){
+  const sid=esc(s.id);
+  return `<div class="coach-form"><b>🩹 For your coach</b>
+    <label class="f">Any injuries or medical conditions we should know about? <span class="muted">(optional)</span><textarea id="cn-health-${sid}" maxlength="500" rows="2" placeholder="e.g. sore left knee, asthma (inhaler in my bag)"></textarea></label>
+    <label class="f">Notes for the coach <span class="muted">(optional)</span><textarea id="cn-notes-${sid}" maxlength="500" rows="2" placeholder="e.g. what you'd like to work on. Bringing friends? Add anything about them here too."></textarea></label>
+    <label class="row cn-ok"><input type="checkbox" id="cn-ok-${sid}" style="width:auto;flex:none"> <span>${esc(INJURY_TERMS)} <b>(required)</b></span></label>
+    <p class="muted" style="font-size:.8rem;margin:0">Only the organiser and your coach can see this.</p></div>`;
+}
 // step 2 of booking: pay, then confirm, and only then are the places booked
 function payStepPanel(g){
   const c=S.cfg, amt="£"+g.total.toFixed(2).replace(/\.00$/,""), places=g.rows.reduce((n,r)=>n+r.who.filter(w=>!w.full).length,0);
@@ -2354,8 +2394,9 @@ function payStepPanel(g){
       ${r.who.map(w=>`<span>${esc(w.label)}: Court ${w.court}${w.full?` <span class="chip st-waitlist">full · waiting list, nothing to pay</span>`:` · ${Number.isFinite(r.fee)&&r.fee>0?"£"+String(r.fee).replace(/\.00$/,""):esc(feeOf(r.s)||"")}`}</span>`).join("")}
       ${cs.map(c=>{ const taken=activeIn(r.s.id,c).length, left=Math.max(0,cap(r.s,c)-taken);
         return `<span class="muted" style="font-size:.9rem">🎟️ Court ${c} · ${esc(courtName(r.s,c))}: <b>${taken} of ${cap(r.s,c)} spots taken · ${left} left</b></span>` }).join("")}
-      ${whoPlaying(r.s,{open:true, court:myC, any:true})}</div>` }).join("")}</div>
-    <p style="font-size:1.15rem;margin:0"><b>Total to pay: ${amt}</b></p>
+      ${whoPlaying(r.s,{open:true, court:myC, any:true})}
+      ${kindOf(r.s)==="coach"?coachForm(r.s):""}</div>` }).join("")}</div>
+    ${g.total>0?`<p style="font-size:1.15rem;margin:0"><b>Total to pay: ${amt}</b></p>`:""}
     <p class="muted" style="margin:0">Pay by bank transfer from your banking app, using this reference so we can match it.</p>
     <dl class="paybox">
       ${c.accountName?`<dt>Name</dt><dd>${esc(c.accountName)}</dd><span></span>`:""}
@@ -2368,7 +2409,7 @@ function payStepPanel(g){
     ${c.accountNumber?`<div class="row"><button class="btn small" data-copy="${esc(all)}">Copy all payment details</button></div>`:""}
     ${c.payLink?`<div class="row"><a class="btn" href="${esc(c.payLink)}" target="_blank" rel="noopener">Pay online</a></div>`:""}
     ${!c.accountNumber && !c.payLink?`<p class="muted">The organiser hasn't added payment details yet. Check Venue &amp; contact or message them.</p>`:""}
-    <div class="row" style="gap:10px;flex-wrap:wrap"><button class="btn primary" data-paydone="1">✅ I've paid ${amt} · book my place${places>1?"s":""}</button><button class="btn ghost" data-payback="1">← Back</button></div>
+    <div class="row" style="gap:10px;flex-wrap:wrap"><button class="btn primary" data-paydone="1">✅ ${g.total>0?`I've paid ${amt} · book`:"Book"} my place${places>1?"s":""}</button><button class="btn ghost" data-payback="1">← Back</button></div>
     <p class="muted" style="font-size:.85rem;margin:0">Only tap this once the transfer has gone. The organiser checks every payment.</p>
   </section>`;
 }
@@ -2397,7 +2438,9 @@ async function bookSelected(opt={}){
     const pickCourt=lvl=>{ const cs=courtsOf(s).filter(c=>courtLevels(s,c).includes(lvl)); return cs.find(c=>used(c)<cap(s,c)) ?? cs[0] ?? null };
     const myCourt=pickCourt(p.level);
     if(!myCourt){ ok=false; lines.push(BEGINNER.includes(p.level) && beginnersBarred(s) ? `${fmtDate(s.date)}: Thursday sessions aren't for beginners (E- and E). Coaching is a great way to start.` : `${fmtDate(s.date)}: this session isn't running a court for ${esc(p.level)} players`); continue }
-    if(!S.bookings.find(b=>b.id===myId && b.status!=="cancelled")) await place(myId, {playerId:p.id, name:p.name, level:p.level}, myCourt, "You");
+    if(!S.bookings.find(b=>b.id===myId && b.status!=="cancelled")){ await place(myId, {playerId:p.id, name:p.name, level:p.level}, myCourt, "You");
+      const cf=opt.coach?.[s.id];
+      if(cf && kindOf(s)==="coach" && S.bookings.find(b=>b.id===myId)){ try{ await Store.set("coachnotes", myId, {sessionId:s.id, uid:p.id, name:p.name, health:cf.health, notes:cf.notes, waiver:true, at:nowIso()}) }catch(e){ console.error(e); lines.push(`${fmtDate(s.date)}: your notes for the coach didn't save. Please tell the organiser.`) } } }
     const freeSlots=Array.from({length:MAX_GUESTS},(_,i)=>i+1).filter(i=>!S.bookings.some(b=>b.id===`${s.id}_${p.id}_g${i}` && b.status!=="cancelled"));
     for(const g of guests){
       const k=freeSlots.shift(); if(!k){ ok=false; lines.push(`${fmtDate(s.date)} · ${esc(g.name)}: at most ${MAX_GUESTS} friends per session`); continue }
@@ -2475,9 +2518,13 @@ document.addEventListener("click", async e=>{
   if(ds.sheetmore){ S.multi=true; render(); return }
   if(t.id==="bookSel" || ds.booksingle){ if(!S.photos[S.me] && (Store.mode==="db" || PRACTICE)){ S.needPhoto=true; render(); window.scrollTo({top:0,behavior:"smooth"}); return }   // a photo first, so people know who's who on court
     const plan=bookPlan(); if(!plan) return;
-    if(plan.total>0){ S.payStep=plan; render(); window.scrollTo({top:0,behavior:"smooth"}); return }   // pay first, then book
+    if(plan.total>0 || plan.coach){ S.payStep=plan; render(); window.scrollTo({top:0,behavior:"smooth"}); return }   // pay first (and coaching details), then book
     t.disabled=true; await bookSelected(); t.disabled=false; return }
-  if(ds.paydone){ t.disabled=true; const g=S.payStep; S.payStep=null; await bookSelected({paid:true, ids:g.ids, guests:g.guests, fromBook:true}); t.disabled=false; return }
+  if(ds.paydone){ const g=S.payStep, coach={};
+    for(const r of g.rows.filter(r=>kindOf(r.s)==="coach")){ const sid=r.s.id, ok=$(`#cn-ok-${sid}`)?.checked;
+      if(!ok){ toast("Please tick to agree to the injury terms before booking"); $(`#cn-ok-${sid}`)?.closest(".coach-form")?.scrollIntoView({behavior:"smooth",block:"center"}); return }
+      coach[sid]={health:String($(`#cn-health-${sid}`)?.value||"").trim().slice(0,500), notes:String($(`#cn-notes-${sid}`)?.value||"").trim().slice(0,500)} }
+    t.disabled=true; S.payStep=null; await bookSelected({paid:g.total>0, ids:g.ids, guests:g.guests, fromBook:true, coach}); t.disabled=false; return }
   if(ds.payback){ S.payStep=null; render(); return }
   if(ds.photoback){ S.needPhoto=false; render(); return }
   if(t.id==="addGuest"){
@@ -2814,7 +2861,7 @@ document.addEventListener("change", async e=>{
     try{ const img=await toThumb(file);
       if(t.id==="r-photo"){ S.reg.photo=img; render() }
       else if(t.id==="photoBook"){ if(!await savePhoto(S.me,img)) return; S.photos[S.me]=img; S.needPhoto=false; toast("Photo added ✓");   // carry on to payment
-        const plan=bookPlan(); if(!plan){ render(); return } if(plan.total>0){ S.payStep=plan; render(); window.scrollTo({top:0,behavior:"smooth"}) } else await bookSelected() }
+        const plan=bookPlan(); if(!plan){ render(); return } if(plan.total>0 || plan.coach){ S.payStep=plan; render(); window.scrollTo({top:0,behavior:"smooth"}) } else await bookSelected() }
       else if(await savePhoto(S.me,img)){ S.photos[S.me]=img; toast(t.id==="photoNag"?"Profile complete ✓ Thanks!":"Photo updated"); render() }
     }catch{ toast("That file isn't a photo we can use. Try a JPG or PNG.") }
     return }
@@ -2922,6 +2969,15 @@ setInterval(()=>{
 addEventListener("keydown", e=>{ if(e.key==="Escape" && document.querySelector(".sess-sheet")){ const id=document.querySelector(".sess-sheet [data-sheetclose]")?.dataset.sheetclose; if(id){ S.picks.delete(id); savePicks(); render() } } });
 // practice mode: another tab of this browser changed something, so refresh this one too
 if(PRACTICE) addEventListener("storage", e=>{ const m=/^practice:dsf:(\w+)$/.exec(e.key||""); if(!m || !Store.listeners[m[1]]) return; Store.listeners[m[1]].forEach(f=>f(Store._local(m[1]))) });
+// players' notes for the coach: everything for the organiser; one session for the coach (Coach code); your own for players
+function listenCoachNotes(){
+  const put=d=>{ S.coachNotes=Object.fromEntries(d.map(x=>[x.id,x])); render() };
+  if(Store.mode!=="db"){ if(!listenCoachNotes.on){ listenCoachNotes.on=1; Store.listen("coachnotes", put) } return }
+  const key = S.isAdmin ? "all" : S.unlock?.sessionId ? "s:"+S.unlock.sessionId : S.uid ? "u:"+S.uid : "";
+  if(key===listenCoachNotes.key) return; listenCoachNotes.stop?.(); listenCoachNotes.key=key; if(!key) return;
+  const c=Store.db.collection("coachnotes"), q = key==="all" ? c : key.startsWith("s:") ? c.where("sessionId","==",S.unlock.sessionId) : c.where("uid","==",S.uid);
+  listenCoachNotes.stop = q.onSnapshot(sn=>put(sn.docs.map(d=>({id:d.id,...d.data()}))), ()=>{});
+}
 /* ---------- boot ---------- */
 render();
 setTimeout(()=>{ if(!Store.ready){ S.bootSlow=true; render() } }, 20000);   // only if connecting really failed
@@ -2960,7 +3016,8 @@ setTimeout(()=>{ if(!Store.ready){ S.bootSlow=true; render() } }, 20000);   // o
     if(S.uid) Store.db.collection("players").doc(S.uid).onSnapshot(d=>{S.players=d.exists?[{id:d.id,...d.data()}]:[]; once("players")}, ()=>{S.players=[]; once("players")});
     else { S.players=[]; once("players") }
   } else Store.listen("players", d=>{S.players=d; once("players")});
-  if(Store.mode==="db" && S.uid) Store.db.collection("unlocks").doc(S.uid).onSnapshot(d=>{ S.unlock=d.exists?d.data():null; render() }, ()=>{});
+  if(Store.mode==="db" && S.uid) Store.db.collection("unlocks").doc(S.uid).onSnapshot(d=>{ S.unlock=d.exists?d.data():null; listenCoachNotes(); render() }, ()=>{});
+  listenCoachNotes();
   if(Store.mode==="db" && S.isAdmin) Store.listen("secrets", d=>{ S.secrets=Object.fromEntries(d.map(x=>[x.id,x.code])); syncLock(); render() });
   Store.listen("partners", d=>{S.partners=Object.fromEntries(d.map(x=>[x.id,x.ids])); render()});
   Store.listen("photos", d=>{S.photos=Object.fromEntries(d.map(x=>[x.id,x.img])); once("photos")});

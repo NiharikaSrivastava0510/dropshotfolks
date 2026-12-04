@@ -466,3 +466,15 @@ input[type=range]{accent-color:var(--accent,#7A1E2C);padding:0;border:0}
 @keyframes sheetFade{from{opacity:0}to{opacity:1}}
 @media (max-width:560px){.sess-sheet{top:auto;bottom:0;transform:translateX(-50%);border-radius:24px 24px 0 0;max-height:88svh;animation:none}}
 .sheet-actions{position:sticky;bottom:-18px;background:var(--surface);padding:10px 0 4px;margin-bottom:-4px;z-index:2;box-shadow:0 -10px 14px -10px color-mix(in srgb,var(--surface) 90%,transparent)}
+/* Train & Play: notes for the coach */
+.coach-form{display:grid;gap:8px;border:2px dashed var(--line);border-radius:16px;padding:12px;background:color-mix(in srgb,var(--gold,#E3A82B) 10%,var(--surface))}
+.coach-form textarea{width:100%;resize:vertical;font:inherit}
+.coach-form .cn-ok{gap:10px;align-items:flex-start;font-size:.9rem;line-height:1.4}
+.coach-form .cn-ok input{margin-top:3px;width:20px;height:20px}
+.coach-list{display:grid;gap:10px}
+.coach-row{display:flex;gap:12px;align-items:flex-start;border:2px solid var(--line);border-radius:16px;padding:10px 12px;background:var(--surface)}
+.coach-row .grow{display:grid;gap:4px}
+.coach-row.has-health{border-color:var(--bad,#8E1F2A);background:color-mix(in srgb,var(--bad,#8E1F2A) 6%,var(--surface))}
+.cn-line{display:grid;gap:1px}.cn-line .lbl{font-size:.68rem}
+.coach-mine{display:grid;gap:2px;font-size:.88rem;border-left:3px solid var(--gold,#E3A82B);padding-left:10px}
+.coach-form .cn-ok{flex-wrap:nowrap;display:flex;cursor:pointer}

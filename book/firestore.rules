@@ -273,6 +273,18 @@ service cloud.firestore {
         && request.resource.data.ids is list && request.resource.data.ids.size() <= 3
         && request.resource.data.updatedAt is string);
     }
+    // Train & Play: a player's injuries / conditions and notes for the coach. Private: only the organiser,
+    // the coach's device (entered that session's Coach code) and the player can read them. Never public.
+    match /coachnotes/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid) || unlockOk(resource.data.sessionId);
+      allow create, update: if isAdmin() || (signedIn() && emailOk()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['sessionId', 'uid', 'name', 'health', 'notes', 'waiver', 'at'])
+        && request.resource.data.sessionId is string && id == request.resource.data.sessionId + '_' + request.auth.uid
+        && shortText(request.resource.data.name, 120) && shortText(request.resource.data.health, 500) && shortText(request.resource.data.notes, 500)
+        && request.resource.data.waiver == true && shortText(request.resource.data.at, 40));
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+    }
     match /photos/{uid} {
       allow read: if true;
       allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);

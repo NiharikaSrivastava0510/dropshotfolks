@@ -963,8 +963,13 @@ function coachList(s, org){
         ${own ? (n ? `<div class="cn-line"><span class="lbl">🩹 Injuries / conditions</span><span>${n.health?esc(n.health):'<span class="muted">None</span>'}</span></div>
           <div class="cn-line"><span class="lbl">📝 Notes</span><span>${n.notes?esc(n.notes):'<span class="muted">None</span>'}</span></div>
           <div class="muted" style="font-size:.8rem">${n.waiver?"✅ Agreed to the injury terms":"⚠️ Didn't agree to the injury terms"}</div>`
-          : `<div class="muted" style="font-size:.85rem">No notes${org?" (booked before notes were asked, or added by the organiser)":""}</div>`)
+          : `<div class="muted" style="font-size:.85rem">No notes yet</div>`)
           : `<div class="muted" style="font-size:.85rem">Friend of ${esc(shortName(S.bookings.find(x=>x.sessionId===b.sessionId&&x.playerId===b.hostId)?.name||""))}; see their notes</div>`}
+        ${org && own ? (()=>{ const k=b.id.replace(/\W/g,""); return `<details class="cn-edit" id="cne-${k}"><summary>${n?"✏️ Edit notes":"✏️ Add notes"}</summary><div style="display:grid;gap:8px;margin-top:8px">
+          <label class="f">Injuries or medical conditions<textarea id="cno-h-${k}" maxlength="500" rows="2">${esc(n?.health||"")}</textarea></label>
+          <label class="f">Notes for the coach<textarea id="cno-n-${k}" maxlength="500" rows="2">${esc(n?.notes||"")}</textarea></label>
+          <label class="row" style="gap:8px;flex-wrap:nowrap"><input type="checkbox" id="cno-w-${k}" style="width:auto" ${n?.waiver?"checked":""}> <span>Agreed to the injury terms${n?.by==="organiser"?" (in person)":""}</span></label>
+          <div class="row"><button type="button" class="btn small primary" data-cnsave="${esc(b.id)}">Save notes</button></div></div></details>` })() : ""}
       </div></div>` }).join("")}</div>${wait?`<p class="muted" style="font-size:.85rem">${wait} on the waiting list.</p>`:""}`;
 }
 function viewCoach(s){
@@ -2514,6 +2519,9 @@ document.addEventListener("click", async e=>{
   if(ds.go){ e.preventDefault(); S.tab=ds.go; render(); window.scrollTo({top:0}); return }
   if(ds.golive){ e.preventDefault(); S.liveSess=ds.golive; S.tab="live"; render(); window.scrollTo({top:0}); return }
   if(ds.live){ S.liveSess=ds.live; render(); return }
+  if(ds.cnsave && S.isAdmin){ const b=S.bookings.find(x=>x.id===ds.cnsave); if(!b) return; const k=b.id.replace(/\W/g,"");
+    const old=S.coachNotes[b.id], d={sessionId:b.sessionId, uid:b.playerId, name:b.name, health:String($(`#cno-h-${k}`)?.value||"").trim().slice(0,500), notes:String($(`#cno-n-${k}`)?.value||"").trim().slice(0,500), waiver:!!$(`#cno-w-${k}`)?.checked, at:nowIso(), by: old && old.by!=="organiser" ? old.by||"player" : "organiser"};
+    try{ await Store.set("coachnotes", b.id, d); S.coachNotes[b.id]={id:b.id,...d}; const box=$(`#cne-${k}`); if(box) box.open=false; toast(`Notes saved for ${shortName(b.name)} ✓`); render() }catch(e){ console.error(e); toast("Couldn't save the notes. Have the new database rules been published?") } return }
   if(ds.sheetclose){ S.picks.delete(ds.sheetclose); savePicks(); S.multi=false; render(); return }
   if(ds.sheetmore){ S.multi=true; render(); return }
   if(t.id==="bookSel" || ds.booksingle){ if(!S.photos[S.me] && (Store.mode==="db" || PRACTICE)){ S.needPhoto=true; render(); window.scrollTo({top:0,behavior:"smooth"}); return }   // a photo first, so people know who's who on court

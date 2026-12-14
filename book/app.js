@@ -1804,23 +1804,39 @@ function payOf(s){   // money for one session: each booked place at the session 
   const amt=b=>Math.max(0, f-(pointsState().off[b.id]||0)), sum=st=>bk.filter(b=>b.status===st).reduce((t,b)=>t+amt(b),0);
   return {bk, fee:f, amt, confirmed:sum("confirmed"), checking:sum("paid"), unpaid:sum("awaiting"), nUnpaid:bk.filter(b=>b.status==="awaiting").length, nChecking:bk.filter(b=>b.status==="paid").length};
 }
+// the rest of a past session: who came (with times), every game and score, the coach's notes
+function pastDetail(x){
+  const t2=iso=>iso?hhmm(new Date(iso)):"", act=S.bookings.filter(b=>b.sessionId===x.id && ACTIVE.includes(b.status));
+  const came=act.filter(b=>b.checkedIn).sort((a,b)=>String(a.inAt||"~").localeCompare(String(b.inAt||"~"))), noShow=act.filter(b=>!b.checkedIn && !b.absent), away=act.filter(b=>b.absent);
+  const nm=id=>esc(S.bookings.find(b=>b.sessionId===x.id && b.playerId===id)?.name || S.players.find(pp=>pp.id===id)?.name || "Player"), pair=t=>t.map(nm).join(" &amp; ");
+  const courts=[1,2,3,4].map(c=>{ const gs=Object.keys(x.scores?.[c]||{}).map(Number).sort((a,b)=>a-b).map(i=>[i,scoreOf(x,c,i)]).filter(([,g])=>g); if(!gs.length) return "";
+    return `<div class="pd-court"><span class="lbl">Court ${c} · ${gs.length} game${gs.length===1?"":"s"}</span>${gs.map(([i,g])=>`<div class="pd-game"><span class="muted">#${i+1}${g.at?` · ${t2(g.at)}`:""}</span><span class="${g.sa>g.sb?"won":""}">${pair(g.a)}</span><b>${g.sa}–${g.sb}</b><span class="${g.sb>g.sa?"won":""}">${pair(g.b)}</span></div>`).join("")}</div>` }).join("");
+  return `<div class="pd" style="margin-top:8px">
+    <details class="pd-sec pd-box" id="pdc-${esc(x.id)}"><summary><h4>✅ Who came · ${came.length} of ${act.length}</h4></summary>
+      ${came.length?`<div class="tbl"><table><thead><tr><th>Player</th><th>Court</th><th>Arrived</th><th>Left</th></tr></thead><tbody>${came.map(b=>`<tr><td>${esc(b.name)}</td><td>${esc(b.court)}</td><td>${t2(b.inAt)}</td><td>${t2(b.outAt)}</td></tr>`).join("")}</tbody></table></div>`:`<p class="muted" style="margin:0">No check-ins were recorded for this session.</p>`}
+      ${noShow.length&&came.length?`<p class="muted" style="font-size:.85rem;margin:4px 0 0">Didn't check in: ${noShow.map(b=>esc(b.name)).join(", ")}</p>`:""}
+      ${away.length?`<p class="muted" style="font-size:.85rem;margin:4px 0 0">Marked not coming: ${away.map(b=>esc(b.name)).join(", ")}</p>`:""}</details>
+    ${kindOf(x)==="coach" ? `<details class="pd-sec pd-box" id="pdn-${esc(x.id)}"><summary><h4>🩹 Player notes</h4></summary>${coachList(x,false)}</details>`
+      : `<details class="pd-sec pd-box" id="pdg-${esc(x.id)}"><summary><h4>🏸 Games &amp; scores · ${Object.values(x.scores||{}).reduce((t,gs)=>t+Object.keys(gs||{}).length,0)} games</h4></summary>${courts || `<p class="muted" style="margin:0">No scores were saved for this session.</p>`}</details>`}
+  </div>`;
+}
 function pastPanel(){
   const now=new Date(), all=S.sessions.filter(x=>sessEnd(x)<now && !x.cancelled).sort((a,b)=>sessStart(b)-sessStart(a));
   if(!all.length) return "";
-  const shown=S.pastAll ? all : all.slice(0,8), tot=all.map(payOf).reduce((t,x)=>({c:t.c+x.confirmed, k:t.k+x.checking, u:t.u+x.unpaid, nu:t.nu+x.nUnpaid, nk:t.nk+x.nChecking}),{c:0,k:0,u:0,nu:0,nk:0});
-  return `<section class="panel"><div><h2>🧾 Past sessions &amp; payments</h2><p class="muted">Every past session with who has paid. Open one to confirm payments or change a status.</p></div>
+  const shown=all, tot=all.map(payOf).reduce((t,x)=>({c:t.c+x.confirmed, k:t.k+x.checking, u:t.u+x.unpaid, nu:t.nu+x.nUnpaid, nk:t.nk+x.nChecking}),{c:0,k:0,u:0,nu:0,nk:0});
+  return `<section class="panel"><div><h2>🧾 Past sessions</h2><p class="muted">Every past session. Open one to see payments (and confirm them), who came and when, and every game and score.</p></div>
     <p class="muted" style="font-size:.85rem;margin:0">Totals for all ${all.length} past sessions:</p><div class="pay-tot"><div><span class="lbl">Received</span><b>${gbp(tot.c)}</b></div><div><span class="lbl">Payment sent · to check</span><b>${gbp(tot.k)}</b><small>${tot.nk} place${tot.nk===1?"":"s"}</small></div><div class="${tot.u?"owe":""}"><span class="lbl">Not paid</span><b>${gbp(tot.u)}</b><small>${tot.nu} place${tot.nu===1?"":"s"}</small></div></div>
     <div style="display:grid;gap:10px">${shown.map(x=>{ const m=payOf(x), exp=m.confirmed+m.checking+m.unpaid;
       return `<details class="past-sess" id="past-${esc(x.id)}"><summary><span class="ps-date"><b>${esc(fmtDate(x.date))}</b> ${esc(x.title||"Session")}</span>
         <span class="ps-chips"><span class="chip">${m.bk.length} played</span>${m.nUnpaid?`<span class="chip st-awaiting">${m.nUnpaid} not paid</span>`:""}${m.nChecking?`<span class="chip st-paid">${m.nChecking} to check</span>`:""}${!m.nUnpaid&&!m.nChecking&&m.bk.length?`<span class="chip st-confirmed">all paid ✓</span>`:""}<b>${gbp(m.confirmed)}${exp>m.confirmed?` <span class="muted" style="font-weight:500">of ${gbp(exp)}</span>`:""}</b></span></summary>
-        ${m.bk.length?`<div class="tbl"><table><thead><tr><th>Player</th><th>Reference</th><th>Amount</th><th>Status</th><th></th></tr></thead><tbody>
+        <details class="pd-sec pd-box" id="pdp-${esc(x.id)}"><summary><h4>💷 Payments · ${m.nUnpaid||m.nChecking?`${m.nUnpaid?`${m.nUnpaid} not paid`:""}${m.nUnpaid&&m.nChecking?", ":""}${m.nChecking?`${m.nChecking} to check`:""}`:m.bk.length?"all paid ✓":"none"}</h4></summary>${m.bk.length?`<div class="tbl"><table><thead><tr><th>Player</th><th>Reference</th><th>Amount</th><th>Status</th><th></th></tr></thead><tbody>
         ${m.bk.slice().sort((a,b)=>({awaiting:0,paid:1,confirmed:2}[a.status]-{awaiting:0,paid:1,confirmed:2}[b.status]) || String(a.name).localeCompare(b.name)).map(b=>{ const em=S.players.find(pp=>pp.id===(b.hostId||b.playerId))?.email;
           return `<tr><td>${esc(b.name)}${b.hostId?' <span class="chip st-waitlist">guest</span>':""}${em?`<br><span class="muted" style="font-size:.8rem">${esc(em)}</span>`:""}</td><td class="mono">${esc(b.ref||"")}</td><td>${gbp(m.amt(b))}${pointsState().off[b.id]?` <span class="muted" style="font-size:.8rem">(£${pointsState().off[b.id]} off)</span>`:""}</td>
             <td><select data-status="${esc(b.id)}" aria-label="Status for ${esc(b.name)}">${["awaiting","paid","confirmed","cancelled"].map(k=>`<option value="${k}" ${k===b.status?"selected":""}>${STATUS[k].label}</option>`).join("")}</select></td>
             <td>${b.status!=="confirmed"?`<button class="btn small primary" data-confirm="${esc(b.id)}">Confirm paid</button>`:"✅"}</td></tr>` }).join("")}</tbody></table></div>`:`<div class="empty">No one booked.</div>`}
+      </details>
+      ${pastDetail(x)}
       </details>` }).join("")}</div>
-    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn small primary" data-pastcsv="1">⬇️ Download all past session data</button><span class="muted" style="font-size:.82rem">One spreadsheet (opens in Excel or Google Sheets): every booking at every past session, with payments, check-in times and games played.</span></div>
-    ${all.length>8?`<div class="row"><button class="btn small" data-pastall="1">${S.pastAll?"Show recent only":`Show all ${all.length} past sessions`}</button></div>`:""}
   </section>`;
 }
 function junkPlayersPanel(){

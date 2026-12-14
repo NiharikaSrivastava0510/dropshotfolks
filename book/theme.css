@@ -481,3 +481,12 @@ input[type=range]{accent-color:var(--accent,#7A1E2C);padding:0;border:0}
 .cn-edit summary{cursor:pointer;font-weight:700;font-size:.9rem}
 .cn-edit textarea{width:100%;resize:vertical;font:inherit}
 .cn-edit label.f{width:100%}
+/* organiser: past sessions and payments */
+.pay-tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.pay-tot>div{border:2px solid var(--stk);border-radius:16px;padding:10px 14px;background:var(--surface);display:grid;gap:2px;box-shadow:3px 3px 0 var(--stk)}
+.pay-tot b{font-family:var(--display);font-size:1.6rem}.pay-tot small{color:var(--muted)}
+.pay-tot .owe{background:color-mix(in srgb,var(--gold,#E3A82B) 22%,var(--surface))}
+.past-sess{border:2px solid var(--line);border-radius:16px;padding:10px 14px;background:var(--surface)}
+.past-sess summary{cursor:pointer;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center}
+.past-sess .ps-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.past-sess .tbl{margin-top:10px}

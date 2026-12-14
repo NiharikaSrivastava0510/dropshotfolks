@@ -1796,7 +1796,32 @@ async function spamRemove(day){
   }catch(e){ console.error(e); toast(`Stopped after ${done} of ${refs.length}. Press Remove again to finish.`) }
   render();
 }
-const orgSessions = () => S.isAdmin ? spamPanel() + orgParts().sessions : notOrg;
+const orgSessions = () => S.isAdmin ? spamPanel() + orgParts().sessions + pastPanel() : notOrg;
+// organiser: past sessions and their payments (newest first)
+const gbp = n => "£"+(Math.round(n*100)/100).toFixed(2).replace(/\.00$/,"");
+function payOf(s){   // money for one session: each booked place at the session fee, less any points reward
+  const fee=feeNum(s), f=Number.isFinite(fee)?fee:0, bk=S.bookings.filter(b=>b.sessionId===s.id && ACTIVE.includes(b.status));
+  const amt=b=>Math.max(0, f-(pointsState().off[b.id]||0)), sum=st=>bk.filter(b=>b.status===st).reduce((t,b)=>t+amt(b),0);
+  return {bk, fee:f, amt, confirmed:sum("confirmed"), checking:sum("paid"), unpaid:sum("awaiting"), nUnpaid:bk.filter(b=>b.status==="awaiting").length, nChecking:bk.filter(b=>b.status==="paid").length};
+}
+function pastPanel(){
+  const now=new Date(), all=S.sessions.filter(x=>sessEnd(x)<now && !x.cancelled).sort((a,b)=>sessStart(b)-sessStart(a));
+  if(!all.length) return "";
+  const shown=S.pastAll ? all : all.slice(0,8), tot=all.map(payOf).reduce((t,x)=>({c:t.c+x.confirmed, k:t.k+x.checking, u:t.u+x.unpaid, nu:t.nu+x.nUnpaid, nk:t.nk+x.nChecking}),{c:0,k:0,u:0,nu:0,nk:0});
+  return `<section class="panel"><div><h2>🧾 Past sessions &amp; payments</h2><p class="muted">Every past session with who has paid. Open one to confirm payments or change a status.</p></div>
+    <p class="muted" style="font-size:.85rem;margin:0">Totals for all ${all.length} past sessions:</p><div class="pay-tot"><div><span class="lbl">Received</span><b>${gbp(tot.c)}</b></div><div><span class="lbl">Payment sent · to check</span><b>${gbp(tot.k)}</b><small>${tot.nk} place${tot.nk===1?"":"s"}</small></div><div class="${tot.u?"owe":""}"><span class="lbl">Not paid</span><b>${gbp(tot.u)}</b><small>${tot.nu} place${tot.nu===1?"":"s"}</small></div></div>
+    <div style="display:grid;gap:10px">${shown.map(x=>{ const m=payOf(x), exp=m.confirmed+m.checking+m.unpaid;
+      return `<details class="past-sess" id="past-${esc(x.id)}"><summary><span class="ps-date"><b>${esc(fmtDate(x.date))}</b> ${esc(x.title||"Session")}</span>
+        <span class="ps-chips"><span class="chip">${m.bk.length} played</span>${m.nUnpaid?`<span class="chip st-awaiting">${m.nUnpaid} not paid</span>`:""}${m.nChecking?`<span class="chip st-paid">${m.nChecking} to check</span>`:""}${!m.nUnpaid&&!m.nChecking&&m.bk.length?`<span class="chip st-confirmed">all paid ✓</span>`:""}<b>${gbp(m.confirmed)}${exp>m.confirmed?` <span class="muted" style="font-weight:500">of ${gbp(exp)}</span>`:""}</b></span></summary>
+        ${m.bk.length?`<div class="tbl"><table><thead><tr><th>Player</th><th>Reference</th><th>Amount</th><th>Status</th><th></th></tr></thead><tbody>
+        ${m.bk.slice().sort((a,b)=>({awaiting:0,paid:1,confirmed:2}[a.status]-{awaiting:0,paid:1,confirmed:2}[b.status]) || String(a.name).localeCompare(b.name)).map(b=>{ const em=S.players.find(pp=>pp.id===(b.hostId||b.playerId))?.email;
+          return `<tr><td>${esc(b.name)}${b.hostId?' <span class="chip st-waitlist">guest</span>':""}${em?`<br><span class="muted" style="font-size:.8rem">${esc(em)}</span>`:""}</td><td class="mono">${esc(b.ref||"")}</td><td>${gbp(m.amt(b))}${pointsState().off[b.id]?` <span class="muted" style="font-size:.8rem">(£${pointsState().off[b.id]} off)</span>`:""}</td>
+            <td><select data-status="${esc(b.id)}" aria-label="Status for ${esc(b.name)}">${["awaiting","paid","confirmed","cancelled"].map(k=>`<option value="${k}" ${k===b.status?"selected":""}>${STATUS[k].label}</option>`).join("")}</select></td>
+            <td>${b.status!=="confirmed"?`<button class="btn small primary" data-confirm="${esc(b.id)}">Confirm paid</button>`:"✅"}</td></tr>` }).join("")}</tbody></table></div>`:`<div class="empty">No one booked.</div>`}
+      </details>` }).join("")}</div>
+    ${all.length>8?`<div class="row"><button class="btn small" data-pastall="1">${S.pastAll?"Show recent only":`Show all ${all.length} past sessions`}</button></div>`:""}
+  </section>`;
+}
 function junkPlayersPanel(){
   const junk=S.players.filter(p=>window.DSFThrowaway?.(p.email)); if(!junk.length) return "";
   return `<section class="panel" style="border-color:var(--bad)"><h2>🚩 ${junk.length} player${junk.length>1?"s":""} signed up with a throwaway email</h2>
@@ -2581,6 +2606,7 @@ document.addEventListener("click", async e=>{
     const lv = t.id==="reqBtn" ? $("#reqLevel").value : ds.lv;
     if(await savePlayer({...meP(), levelRequest:lv})) toast("Request sent to the organiser"); return }
   // organiser
+  if(ds.pastall){ S.pastAll=!S.pastAll; render(); return }
   if(ds.confirm){ setBooking(ds.confirm,{status:"confirmed"},"Payment received. Your place is confirmed — see you on court!","Confirmed"); return }
   if(ds.rtpreset){ const [sid,m]=ds.rtpreset.split("|"); const el=$(`#rt-mins-${sid}`); if(el){ el.value=m; el.closest(".act-panel")?.querySelectorAll("[data-rtpreset]").forEach(b=>b.classList.toggle("primary", b===t)) } return }
   if(ds.rtsave){ const sid=ds.rtsave, s=S.sessions.find(x=>x.id===sid); if(!s) return;

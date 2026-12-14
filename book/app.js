@@ -1819,6 +1819,7 @@ function pastPanel(){
             <td><select data-status="${esc(b.id)}" aria-label="Status for ${esc(b.name)}">${["awaiting","paid","confirmed","cancelled"].map(k=>`<option value="${k}" ${k===b.status?"selected":""}>${STATUS[k].label}</option>`).join("")}</select></td>
             <td>${b.status!=="confirmed"?`<button class="btn small primary" data-confirm="${esc(b.id)}">Confirm paid</button>`:"✅"}</td></tr>` }).join("")}</tbody></table></div>`:`<div class="empty">No one booked.</div>`}
       </details>` }).join("")}</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn small primary" data-pastcsv="1">⬇️ Download all past session data</button><span class="muted" style="font-size:.82rem">One spreadsheet (opens in Excel or Google Sheets): every booking at every past session, with payments, check-in times and games played.</span></div>
     ${all.length>8?`<div class="row"><button class="btn small" data-pastall="1">${S.pastAll?"Show recent only":`Show all ${all.length} past sessions`}</button></div>`:""}
   </section>`;
 }
@@ -2606,6 +2607,21 @@ document.addEventListener("click", async e=>{
     const lv = t.id==="reqBtn" ? $("#reqLevel").value : ds.lv;
     if(await savePlayer({...meP(), levelRequest:lv})) toast("Request sent to the organiser"); return }
   // organiser
+  if(ds.pastcsv && S.isAdmin){
+    const now=new Date(), list=S.sessions.filter(x=>sessEnd(x)<now).sort((a,b)=>sessStart(a)-sessStart(b)), t2=iso=>iso?hhmm(new Date(iso)):"";
+    const rows=[["Date","Day","Session","Start","End","Venue","Session status","Player","Email","Friend of","Level","Court","Booking status","Amount","Points reward off","Payment reference","Booked at","Checked in","Arrived","Left","Games played","Games won"]];
+    for(const x of list){ const m=payOf(x), v=venueOf(x), games=[]; Object.entries(x.scores||{}).forEach(([c,gs])=>Object.keys(gs||{}).forEach(i=>{ const sc=scoreOf(x,Number(c),Number(i)); if(sc) games.push(sc) }));
+      const bk=S.bookings.filter(b=>b.sessionId===x.id).sort((a,b)=>(a.court||0)-(b.court||0) || String(a.name).localeCompare(b.name));
+      if(!bk.length) rows.push([x.date, new Date(x.date+"T12:00:00").toLocaleDateString("en-GB",{weekday:"short"}), x.title||"Session", x.start, x.end, v.venue||"", x.cancelled?"Cancelled":"Ran"]);
+      for(const b of bk){ const host=b.hostId?S.bookings.find(y=>y.sessionId===x.id&&y.playerId===b.hostId):null, em=S.players.find(pp=>pp.id===(b.hostId||b.playerId))?.email||"";
+        const mine=games.filter(g=>[...g.a,...g.b].includes(b.playerId)), won=mine.filter(g=>(g.sa>g.sb?g.a:g.b).includes(b.playerId)).length;
+        rows.push([x.date, new Date(x.date+"T12:00:00").toLocaleDateString("en-GB",{weekday:"short"}), x.title||"Session", x.start, x.end, v.venue||"", x.cancelled?"Cancelled":"Ran",
+          String(b.name||"").replace(/\s*\(guest of[^)]*\)/i,""), em, host?host.name:"", b.level||"", b.court||"", STATUS[b.status]?.label||b.status,
+          ACTIVE.includes(b.status)?m.amt(b):"", pointsState().off[b.id]||"", b.ref||"", b.createdAt?new Date(b.createdAt).toLocaleString("en-GB"):"",
+          b.checkedIn?"Yes":"", t2(b.inAt), t2(b.outAt), mine.length||"", mine.length?won:""]) } }
+    const cell=v=>{ v=String(v??""); return /[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v };
+    const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(cell).join(",")).join("\n")],{type:"text/csv"}));
+    a.download=`dropshot-folks-past-sessions-${new Date().toISOString().slice(0,10)}.csv`; document.body.appendChild(a); a.click(); a.remove(); toast(`Downloaded ${rows.length-1} rows from ${list.length} sessions`); return }
   if(ds.pastall){ S.pastAll=!S.pastAll; render(); return }
   if(ds.confirm){ setBooking(ds.confirm,{status:"confirmed"},"Payment received. Your place is confirmed — see you on court!","Confirmed"); return }
   if(ds.rtpreset){ const [sid,m]=ds.rtpreset.split("|"); const el=$(`#rt-mins-${sid}`); if(el){ el.value=m; el.closest(".act-panel")?.querySelectorAll("[data-rtpreset]").forEach(b=>b.classList.toggle("primary", b===t)) } return }

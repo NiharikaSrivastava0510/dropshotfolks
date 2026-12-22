@@ -440,7 +440,8 @@ function mixSched(s){
   return {from, to, fromT:new Date(`${s.date}T${from}:00`).getTime(), toT:new Date(`${s.date}T${to}:00`).getTime()};
 }
 // mixing groups: each is 2+ courts whose players play together; courts in no group keep their own rotation
-const mixGroups = (s, gs) => { const cs=courtsOf(s), seen=new Set(); return (Array.isArray(gs)?gs:[cs]).map(g=>(Array.isArray(g)?g:[]).map(Number).filter(c=>cs.includes(c) && !seen.has(c) && seen.add(c))).filter(g=>g.length>=2) };
+// (saved as text like "1+2", because the database can't hold a list of lists)
+const mixGroups = (s, gs) => { const cs=courtsOf(s), seen=new Set(); return (Array.isArray(gs)?gs:[cs]).map(g=>(Array.isArray(g)?g:String(g||"").split(/[^0-9]+/)).map(Number).filter(c=>cs.includes(c) && !seen.has(c) && seen.add(c))).filter(g=>g.length>=2) };
 // what's mixing right now: the organiser's "Mix courts now" (s.mixNow) wins over the scheduled mixing while it runs
 function mixOf(s){
   const sched=mixSched(s), mn=s?.mixNow, now=Date.now();
@@ -448,7 +449,7 @@ function mixOf(s){
     const f=Date.parse(mn.fromAt), t=mn.toAt ? Date.parse(mn.toAt) : null, groups=mixGroups(s, mn.groups);
     if(Number.isFinite(f) && groups.length && (t==null || t>now)){
       const gm=(Number(s.gameMins)||GAME_MINS)*60e3, lastAt=sched?.toT ?? new Date(`${s.date}T${(s.mix?.to && /^\d\d:\d\d$/.test(s.mix.to))?s.mix.to:MIX_DEFAULT.to}:00`).getTime();
-      const toT = f < lastAt ? lastAt : sessEnd(s).getTime()-gm;   // last games by the usual time (later if started after it)
+      const endT=sessEnd(s).getTime()-gm, toT = Math.min(f < lastAt ? lastAt : endT, endT);   // last games by the usual time, and never past the session's end
       return {from:hhmm(new Date(f)), to:hhmm(new Date(toT)), fromT:f, toT, groups, live:true};
     }
     if(t!=null && sched && t>sched.fromT) return null;   // the organiser stopped mixing during or after the 8:30 mixing: back to normal courts
@@ -1285,7 +1286,7 @@ function mixPanel(s){
   const gOf=c=>{ const i=cur.findIndex(g=>g.includes(c)); return i<0?"":String.fromCharCode(65+i) };
   const presets=[[[1,2],[3,4]],[cs],[[1,2]],[[2,3]],[[3,4]],[[1,2,3]],[[2,3,4]]].map(gs=>gs.map(g=>g.filter(c=>cs.includes(c))).filter(g=>g.length>=2)).filter((gs,i,a)=>gs.length && a.findIndex(x=>JSON.stringify(x)===JSON.stringify(gs))===i);
   return `<div style="display:grid;gap:12px">
-    ${live?`<div class="banner ok"><div class="grow"><b>🔀 Mixing now${m.live?` since ${esc(m.from)}`:` (the ${esc(m.from)} mixing)`}:</b> ${m.groups.map(g=>`Courts ${g.join(" + ")}`).join(" · ")}. Last mixed games start by ${esc(m.to)}.</div></div>`
+    ${live?`<div class="banner ok"><div class="grow"><b>🔀 ${m.live && now<new Date(`${s.date}T${s.start}:00`).getTime() ? "Mixing from the start of the session" : `Mixing now${m.live?` since ${esc(m.from)}`:` (the ${esc(m.from)} mixing)`}`}:</b> ${m.groups.map(g=>`Courts ${g.join(" + ")}`).join(" · ")}. Last mixed games start by ${esc(m.to)}.</div></div>`
       :`<p class="muted" style="margin:0">Not mixing right now. Each court plays its own level-wise rotation${mixSched(s)?` until the ${esc(mixSched(s).from)} mixing`:""}.</p>`}
     <div><span class="lbl">Which courts mix together</span>
       <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">${presets.map(gs=>`<button type="button" class="btn small" data-mixpreset="${sid}|${esc(JSON.stringify(gs))}">${gs.map(g=>g.join("+")).join(" & ")}${gs.length===1&&gs[0].length===cs.length?" (all)":""}</button>`).join("")}</div>
@@ -2959,10 +2960,10 @@ document.addEventListener("click", async e=>{
     let mixNow;
     if(ds.mixstart){ const by={}; courtsOf(s).forEach(c=>{ const v=$(`#mxg-${sid}-${c}`)?.value; if(v) (by[v] ||= []).push(c) });
       const groups=mixGroups(s, Object.values(by)); if(!groups.length){ toast("Put at least 2 courts in the same group"); return }
-      mixNow={fromAt:nowIso(), groups} }
-    else { const m=mixOf(s); mixNow={fromAt: s.mixNow?.fromAt || new Date(m?.fromT||Date.now()).toISOString(), groups: m?.groups || mixGroups(s,null), toAt:nowIso()} }
+      mixNow={fromAt:nowIso(), groups:groups.map(g=>g.join("+"))} }
+    else { const m=mixOf(s); mixNow={fromAt: s.mixNow?.fromAt || new Date(m?.fromT||Date.now()).toISOString(), groups:(m?.groups || mixGroups(s,null)).map(g=>g.join("+")), toAt:nowIso()} }
     const rot=lockCurrent(s), {id,...body}=s;
-    if(await save("sessions",id,{...body, rot, mixNow}, ds.mixstart?`🔀 Mixing ${mixNow.groups.map(g=>"Courts "+g.join("+")).join(" & ")} from the next game`:"Mixing stopped. Back to normal courts after the games on now")) render(); return }
+    if(await save("sessions",id,{...body, rot, mixNow}, ds.mixstart?`🔀 Mixing ${mixNow.groups.map(g=>"Courts "+g).join(" & ")} from the next game`:"Mixing stopped. Back to normal courts after the games on now")) render(); return }
   if(ds.picpick){ const [sid,n]=ds.picpick.split("|"); const s=S.sessions.find(x=>x.id===sid); if(!s) return;
     const old=S.picDraft?.[sid]||s.pic||{}; S.picDraft={...(S.picDraft||{}), [sid]:{src:"lib:"+n, x:old.src?.startsWith("lib:")||old.src?.startsWith("data:")?clampN(old.x,0,100,50):50, y:40, z:1}}; render(); return }
   if(ds.picundo){ delete (S.picDraft||{})[ds.picundo]; render(); return }

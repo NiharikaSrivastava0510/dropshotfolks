@@ -482,7 +482,7 @@ input[type=range]{accent-color:var(--accent,#7A1E2C);padding:0;border:0}
 .cn-edit textarea{width:100%;resize:vertical;font:inherit}
 .cn-edit label.f{width:100%}
 /* organiser: past sessions and payments */
-.pay-tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.pay-tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
 .pay-tot>div{border:2px solid var(--stk);border-radius:16px;padding:10px 14px;background:var(--surface);display:grid;gap:2px;box-shadow:3px 3px 0 var(--stk)}
 .pay-tot b{font-family:var(--display);font-size:1.6rem}.pay-tot small{color:var(--muted)}
 .pay-tot .owe{background:color-mix(in srgb,var(--gold,#E3A82B) 22%,var(--surface))}
@@ -501,3 +501,5 @@ input[type=range]{accent-color:var(--accent,#7A1E2C);padding:0;border:0}
 .pd-box{border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;background:color-mix(in srgb,var(--sunk) 45%,var(--surface))}
 .pd-box summary{cursor:pointer;list-style:revert}.pd-box summary h4{display:inline;margin:0;font-family:var(--display);font-size:1rem}
 .past-sess > .pd-box{margin-top:10px}
+/* organiser: mix courts */
+.mix-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}

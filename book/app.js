@@ -248,8 +248,15 @@ const ciStarted = s => S.bookings.some(b=>b.sessionId===s.id && ACTIVE.includes(
 const courtBooked = (s,c) => S.bookings.filter(b=>b.sessionId===s.id && b.court===c && ACTIVE.includes(b.status)).sort((a,b)=>String(a.name).localeCompare(b.name));
 // a player moved mid-game finishes that game first (joinAfter = the game on their old court)
 const stillFinishing = (s,b) => { const j=b.joinAfter; return !!(j && j.c!==b.court && Number.isInteger(j.gi) && !scoreOf(s,j.c,j.gi)) };
+// players in a game on another court that hasn't finished yet (locked when mixing started or stopped)
+function busyElsewhere(s,c){
+  const out=new Set(); [1,2,3,4].forEach(cc=>{ if(cc===c) return; const done=Object.keys(s.scores?.[cc]||{}).map(Number).filter(i=>scoreOf(s,cc,i)), cur=done.length?Math.max(...done)+1:0, o=s.rot?.[cc]?.[cur];
+    if(Array.isArray(o) && !scoreOf(s,cc,cur)) o.forEach(id=>out.add(id)) });
+  return out;
+}
 function courtRoster(s,c){
-  return S.bookings.filter(b=>b.sessionId===s.id && b.court===c && ACTIVE.includes(b.status) && !b.absent && b.checkedIn && !b.outAt && !stillFinishing(s,b))
+  const busy=busyElsewhere(s,c);
+  return S.bookings.filter(b=>b.sessionId===s.id && b.court===c && ACTIVE.includes(b.status) && !b.absent && b.checkedIn && !b.outAt && !stillFinishing(s,b) && !busy.has(b.playerId))
     .sort((a,b)=>String(a.inAt||"~").localeCompare(String(b.inAt||"~")) || String(a.createdAt).localeCompare(b.createdAt)) }
 function schedule(ids,total,mate=mates){
   const n=ids.length; if(n<4) return [];
@@ -335,7 +342,8 @@ function smartSchedule(ids, total, opt={}){
    Games that already have a score (or that the organiser edited) are kept exactly as played, and the rest of the
    night is planned from there, so late arrivals and people leaving are handled. Deterministic: every phone agrees. */
 function rotate(ids, total, opt={}){
-  const n=ids.length; if(n<4) return [];
+  const n=ids.length;
+  if(n<4){ const fx=opt.fixed||{}, out=[]; for(let g=0; g<total && fx[g]; g++) out.push({teams:fx[g].teams, sit:[], ...(fx[g].edited?{edited:true}:{})}); return out }   // too few for a rotation, but games already played or locked stay
   const G=opt.gender||{}, style=opt.style||"any", pairs=opt.pairs||[], fixed=opt.fixed||{}, prior=opt.prior||{}, nb=opt.notBefore||{};
   const key=(a,b)=>a<b?a+"|"+b:b+"|"+a, played={}, last={}, prev={}, pc={}, oc={}, tc={}, pl={}, qc={}, mc={}, qk=q=>[...q].sort().join("|"), mk=o=>o.map(t=>[...t].sort().join("+")).sort().join("v");
   ids.forEach(i=>{played[i]=prior[i]||0;last[i]=-9;prev[i]=-9});   // games already played on another court count too
@@ -401,9 +409,12 @@ function basePlan(s,c){
     if(sc) fixed[i]={teams:[sc.a,sc.b]};
     else if(Array.isArray(o) && o.length===4 && new Set(o).size===4 && o.every(id=>ids.includes(id) || here.has(id))) fixed[i]={teams:[[o[0],o[1]],[o[2],o[3]]], edited:true} }
   // moved here mid-session: from the first game on this court that starts after their old game ended
-  const notBefore={}; roster.forEach(b=>{ const j=b.joinAfter, x=j && scoreOf(s,j.c,j.gi); if(!x || j.c===c) return;
-    const end=Date.parse(x.at)||0, started=Object.keys(s.scores?.[c]||{}).map(Number).filter(i=>{ const y=scoreOf(s,c,i); return y && Date.parse(y.at)<=end }).length;
-    notBefore[b.playerId]=started+1 });
+  const notBefore={}, startedBy=end=>Object.keys(s.scores?.[c]||{}).map(Number).filter(i=>{ const y=scoreOf(s,c,i); return y && Date.parse(y.at)<=end }).length;
+  roster.forEach(b=>{ const j=b.joinAfter, x=j && scoreOf(s,j.c,j.gi); if(!x || j.c===c) return;
+    notBefore[b.playerId]=startedBy(Date.parse(x.at)||0)+1 });
+  // after mixing: a game they played on another court must be over before they play here again
+  roster.forEach(b=>{ let last=0; [1,2,3,4].forEach(cc=>{ if(cc===c) return; Object.keys(s.scores?.[cc]||{}).forEach(i=>{ const y=scoreOf(s,cc,Number(i)); if(y && [...y.a,...y.b].includes(b.playerId)) last=Math.max(last, Date.parse(y.at)||0) }) });
+    if(last){ const nb=startedBy(last)+1; if(!(notBefore[b.playerId]>=nb)) notBefore[b.playerId]=nb } });
   const prior={}; Object.entries(s.scores||{}).forEach(([cc,gs])=>{ if(Number(cc)===c) return; Object.keys(gs||{}).forEach(i=>{ const x=scoreOf(s,Number(cc),Number(i)); if(x) [...x.a,...x.b].forEach(id=>{ if(ids.includes(id)) prior[id]=(prior[id]||0)+1 }) }) });
   const ck=JSON.stringify([ids,total,style,pairs,gender,fixed,prior,notBefore]);
   const games = planCache.get(ck) || (planCache.size>200 && planCache.clear(), planCache.set(ck, rotate(ids, total, {gender, style, pairs, fixed, prior, notBefore})).get(ck));
@@ -419,7 +430,8 @@ function basePlan(s,c){
    never changes; games further ahead are a forecast and can change as courts finish. */
 const MIX_DEFAULT = {from:"20:30", to:"21:18"};
 const MIX_SINCE = "2026-12-03";   // mixing is on by default for Thursday sessions from this date
-function mixOf(s){
+// the scheduled end-of-night mixing (Rotation settings)
+function mixSched(s){
   const m=s?.mix||{};
   if(m.on===false) return null;
   if(!m.on && !(beginnersBarred(s) && String(s.date)>=MIX_SINCE)) return null;
@@ -427,14 +439,34 @@ function mixOf(s){
   if(!(from<to) || from<s.start || from>=s.end) return null;
   return {from, to, fromT:new Date(`${s.date}T${from}:00`).getTime(), toT:new Date(`${s.date}T${to}:00`).getTime()};
 }
+// mixing groups: each is 2+ courts whose players play together; courts in no group keep their own rotation
+const mixGroups = (s, gs) => { const cs=courtsOf(s), seen=new Set(); return (Array.isArray(gs)?gs:[cs]).map(g=>(Array.isArray(g)?g:[]).map(Number).filter(c=>cs.includes(c) && !seen.has(c) && seen.add(c))).filter(g=>g.length>=2) };
+// what's mixing right now: the organiser's "Mix courts now" (s.mixNow) wins over the scheduled mixing while it runs
+function mixOf(s){
+  const sched=mixSched(s), mn=s?.mixNow, now=Date.now();
+  if(mn && mn.fromAt){
+    const f=Date.parse(mn.fromAt), t=mn.toAt ? Date.parse(mn.toAt) : null, groups=mixGroups(s, mn.groups);
+    if(Number.isFinite(f) && groups.length && (t==null || t>now)){
+      const gm=(Number(s.gameMins)||GAME_MINS)*60e3, lastAt=sched?.toT ?? new Date(`${s.date}T${(s.mix?.to && /^\d\d:\d\d$/.test(s.mix.to))?s.mix.to:MIX_DEFAULT.to}:00`).getTime();
+      const toT = f < lastAt ? lastAt : sessEnd(s).getTime()-gm;   // last games by the usual time (later if started after it)
+      return {from:hhmm(new Date(f)), to:hhmm(new Date(toT)), fromT:f, toT, groups, live:true};
+    }
+    if(t!=null && sched && t>sched.fromT) return null;   // the organiser stopped mixing during or after the 8:30 mixing: back to normal courts
+  }
+  return sched ? {...sched, groups:mixGroups(s, null)} : null;
+}
 const LV_RANK = c => Math.max(0, LEVELS.findIndex(l=>l.code===c));
 const mixCache = new Map();
 function mixPlan(s){
   const m=mixOf(s); if(!m) return null;
-  const now=Date.now(), courts=courtsOf(s), r=rotInfo(s), gm=r.mins*60e3;
+  const parts=m.groups.map(g=>mixPlanFor(s,m,g)).filter(Boolean); if(!parts.length) return null;
+  return {m, courts:Object.assign({}, ...parts.map(x=>x.courts)), names:Object.assign({}, ...parts.map(x=>x.names)), pool:parts.flatMap(x=>x.pool)};
+}
+function mixPlanFor(s, m, courts){
+  const now=Date.now(), r=rotInfo(s), gm=r.mins*60e3;
   const poolB=S.bookings.filter(b=>b.sessionId===s.id && ACTIVE.includes(b.status) && !b.absent && b.checkedIn && !b.outAt && courts.includes(b.court))
     .sort((a,b)=>String(a.inAt||"~").localeCompare(String(b.inAt||"~")) || String(a.createdAt).localeCompare(b.createdAt));
-  const ck=JSON.stringify([s.scores||{}, s.rot||{}, poolB.map(b=>[b.playerId,b.court,b.level,b.gender||""]), m, r.mins, s.rotMode, Math.floor(now/60e3), r.startT.getTime()]);
+  const ck=JSON.stringify([courts, s.scores||{}, s.rot||{}, poolB.map(b=>[b.playerId,b.court,b.level,b.gender||""]), m, r.mins, s.rotMode, Math.floor(now/60e3), r.startT.getTime()]);
   if(mixCache.has(ck)) return mixCache.get(ck);
   const info={}; poolB.forEach((b,ix)=>info[b.playerId]={id:b.playerId, home:b.court, lv:LV_RANK(b.level), g:b.gender||"", ix});
   const pool=poolB.map(b=>b.playerId), inPool=new Set(pool);
@@ -506,6 +538,7 @@ function mixPlan(s){
     const busy=new Set(active.filter(x=>x.c!==c && x.end>T && (x.start<=T || x.locked)).flatMap(x=>x.ids));   // locked-in games hold their players even if a clock is a little out
     const avail=pool.filter(id=>!busy.has(id));
     if(sc) teams=[sc.a,sc.b];
+    else if(T<m.fromT){ st.freeAt=m.fromT; continue }   // mixing hasn't started yet: no mixed game before it
     else if(T>m.toT){ st.done=true; continue }   // last games start by the stop time (inclusive)
     else if(Array.isArray(ov) && ov.length===4 && new Set(ov).size===4 && ov.every(id=>inPool.has(id))){ teams=[[ov[0],ov[1]],[ov[2],ov[3]]]; edited=true }
     else { const nx=scoreOf(s,c,i-1)?.next;   // locked in when the score before it was saved, so the game on now never changes
@@ -791,7 +824,7 @@ function viewCourtDisplay(s){
   const team=(t,names,side=0)=>`<div class="cd-team side${side}">${t.map(id=>`<span class="cd-pl">${avatar(id,names[id]||"Player","cd-av")}<span>${nm(names,id)}</span></span>`).join("")}</div>`;
   const vs=sc=>`<span class="cd-vs">${sc?`<b>${sc.sa}–${sc.sb}</b>`:`<em aria-hidden="true">🏸</em><b>VS</b>`}</span>`;
   const mxs=mixOf(s), mixLive = mxs && Date.now()>=mxs.fromT && Date.now()<mxs.toT;
-  const status = mixLive ? `<span class="dot pulse"></span>🔀 Mixed courts · everyone plays across the courts · last games start by ${esc(mxs.to)}`
+  const status = mixLive ? `<span class="dot pulse"></span>🔀 ${mxs.groups.length===1&&mxs.groups[0].length===courtsOf(s).length?"Mixed courts · everyone plays across the courts":"Mixing "+mxs.groups.map(g=>"Courts "+g.join(" + ")).join(" · ")} · last games start by ${esc(mxs.to)}`
     : mxs && Date.now()>=mxs.toT && r.live ? `<span class="dot pulse"></span>🏁 Last games on court · free play after` : r.live ? (s.rotMode==="clock"?`<span class="dot pulse"></span>Live · next game in <span class="cd" data-at="${r.at(r.idx+1).toISOString()}">–</span>`:`<span class="dot pulse"></span>Live · courts move on when the score is saved`)
     : r.free ? `🏸 Rotation finished · free play until ${esc(s.end)}` : r.done ? "Session finished" : `First game at ${hhmm(r.startT)} · starts in <span class="cd" data-at="${r.startT.toISOString()}">–</span>`;
   const mx=mixOf(s);
@@ -812,6 +845,7 @@ function viewCourtDisplay(s){
       ${big && canRun(s) && !cdUnlocked() ? `<div class="row" style="justify-content:flex-end"><button type="button" class="btn small ghost cd-tools" data-cdadmin="1">🔒 Organiser tools</button></div>` : ""}
       ${big && canRun(s) && cdUnlocked() ? `<div class="row" style="justify-content:space-between;align-items:center"><span class="chip st-awaiting">🔓 Organiser tools open · hidden again in a few minutes</span><button type="button" class="btn small" data-cdlock="1">Done · hide</button></div>` : ""}
       ${big && canRun(s) && cdUnlocked() ? cdPlayed(s,c,names) : ""}
+      ${big && S.isAdmin && cdUnlocked() ? `<details class="cd-played cd-edit" id="cdm-${esc(s.id)}"><summary data-cdsum="1">🔀 Mix courts</summary><div style="margin-top:8px">${mixPanel(s)}</div></details>` : ""}
       ${big && canRun(s) && cdUnlocked() ? `<details class="cd-played cd-edit" id="cde-${esc(s.id)}-${c}"><summary data-cdsum="1">✏️ Change players for a game</summary>${rotEditor(s,c,games,roster,r,true)}<p class="muted" style="font-size:.85rem;margin:6px 0 0">The games after it are re-planned automatically.</p></details>` : ""}
       ${mixWait?`<div class="banner info" style="justify-content:center;text-align:center"><div class="grow"><b>⏳ Next mixed game coming up</b><br>It's picked as soon as another court finishes and 4 players are free.</div></div>`:""}
       ${nx && !nx.mix?`<div class="cd-next"><span class="cd-next-pill"><span class="bell" aria-hidden="true">🔔</span> ${nx.mix?"Likely next · depends which court finishes first":"Next up · get ready"}</span><div class="cd-match sm">${team(nx.teams[0],names,0)}<span class="cd-vs sm"><b>VS</b></span>${team(nx.teams[1],names,1)}</div></div>`:""}
@@ -1244,6 +1278,30 @@ function picOf(x, draft){
   return {src:cardPic(x), x:50, y:50, z:1};
 }
 const picImg = (x, draft, id="") => { const p=picOf(x,draft); return `<img ${id?`id="${id}"`:""} src="${esc(p.src)}" alt="" loading="lazy" decoding="async" style="object-position:${p.x}% ${p.y}%;transform-origin:${p.x}% ${p.y}%;--z:${p.z}">` };
+// organiser: mix courts whenever you like, in groups of courts (e.g. 1+2 and 3+4); stop to go back to normal courts
+function mixPanel(s){
+  const m=mixOf(s), now=Date.now(), live=m && now>=m.fromT && now<=m.toT, cs=courtsOf(s), sid=esc(s.id);
+  const cur=live ? m.groups : (s.mixNow?.groups && mixGroups(s,s.mixNow.groups).length ? mixGroups(s,s.mixNow.groups) : [cs.slice(0,2), cs.slice(2,4)].filter(g=>g.length>=2));
+  const gOf=c=>{ const i=cur.findIndex(g=>g.includes(c)); return i<0?"":String.fromCharCode(65+i) };
+  const presets=[[[1,2],[3,4]],[cs],[[1,2]],[[2,3]],[[3,4]],[[1,2,3]],[[2,3,4]]].map(gs=>gs.map(g=>g.filter(c=>cs.includes(c))).filter(g=>g.length>=2)).filter((gs,i,a)=>gs.length && a.findIndex(x=>JSON.stringify(x)===JSON.stringify(gs))===i);
+  return `<div style="display:grid;gap:12px">
+    ${live?`<div class="banner ok"><div class="grow"><b>🔀 Mixing now${m.live?` since ${esc(m.from)}`:` (the ${esc(m.from)} mixing)`}:</b> ${m.groups.map(g=>`Courts ${g.join(" + ")}`).join(" · ")}. Last mixed games start by ${esc(m.to)}.</div></div>`
+      :`<p class="muted" style="margin:0">Not mixing right now. Each court plays its own level-wise rotation${mixSched(s)?` until the ${esc(mixSched(s).from)} mixing`:""}.</p>`}
+    <div><span class="lbl">Which courts mix together</span>
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">${presets.map(gs=>`<button type="button" class="btn small" data-mixpreset="${sid}|${esc(JSON.stringify(gs))}">${gs.map(g=>g.join("+")).join(" & ")}${gs.length===1&&gs[0].length===cs.length?" (all)":""}</button>`).join("")}</div>
+      <div class="mix-grid">${cs.map(c=>`<label class="f">Court ${c}<select id="mxg-${sid}-${c}"><option value="" ${gOf(c)===""?"selected":""}>Own court (no mixing)</option>${["A","B"].map(k=>`<option value="${k}" ${gOf(c)===k?"selected":""}>Mix group ${k}</option>`).join("")}</select></label>`).join("")}</div>
+      <p class="muted" style="font-size:.82rem;margin:4px 0 0">Courts in the same group share their players: e.g. group A = Courts 1 and 2, group B = Courts 3 and 4. Teams are balanced by level and Court 1 and Court 4 players never meet.</p></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-mixstart="${sid}">${live?"🔁 Change groups now":"🔀 Start mixing now"}</button>${live?`<button type="button" class="btn ghost danger" data-mixstop="${sid}">⏹ Stop mixing · back to normal courts</button>`:""}</div>
+    <p class="muted" style="font-size:.82rem;margin:0">Games already on court carry on exactly as they are. Mixing starts with the next game on each court; when you stop, everyone goes back to their own court's rotation after the game they're in.</p>
+  </div>`;
+}
+// lock the game on now on every court, so starting, changing or stopping mixing never changes a game in progress
+function lockCurrent(s){
+  const rot={...(s.rot||{})};
+  for(const c of courtsOf(s)){ const P=courtPlan(s,c); if(!P.games.length) continue; const n=courtNow(s,c,P.games,P.r).cur, g=P.games[n];
+    if(g && !scoreOf(s,c,n) && g.teams?.length===2 && (g.start==null || g.start<=Date.now()+2000)) rot[c]={...(rot[c]||{}), [n]:g.teams.flat()} }
+  return rot;
+}
 // organiser: choose and adjust a session's card photo
 function picPanel(s){
   const d=S.picDraft?.[s.id], p=d || s.pic || null, cur=picOf(s,d);
@@ -1931,7 +1989,7 @@ function rotPanel(s){
     <div class="row" style="grid-column:1/-1;gap:6px;flex-wrap:wrap">${[10,12,15,20].map(m=>`<button type="button" class="btn small ${m===mins?"primary":""}" data-rtpreset="${esc(s.id)}|${m}">${m} min</button>`).join("")}</div>
     <div class="banner info" style="grid-column:1/-1"><div class="grow"><b>${r.total} game${r.total===1?"":"s"} per court</b>, ${from} to ${to}${from!==s.start?` · warm-up ${esc(s.start)}–${esc(from)}`:""}${each!=null?` · about ${each} games each with ${most} on a court`:""}<br><span class="muted" style="font-size:.85rem">${Array.from({length:Math.min(r.total,12)},(_,i)=>`Game ${i+1} ${hhmm(r.at(i))}`).join(" · ")}${r.total>12?" …":""}</span></div></div>
     <p class="muted" style="grid-column:1/-1;font-size:.85rem">${mode==="clock"?"Timer: every court moves on when the time is up, even if no score was saved. Live courts show a countdown.":"By score: a court moves on as soon as its score is saved, so faster games mean more games. The times above are a guide."}</p>
-    ${(()=>{ const m=mixOf(s), on=!!m, mf=m?.from||s.mix?.from||MIX_DEFAULT.from, mt=m?.to||s.mix?.to||MIX_DEFAULT.to;
+    ${(()=>{ const m=mixSched(s), on=!!m, mf=m?.from||s.mix?.from||MIX_DEFAULT.from, mt=m?.to||s.mix?.to||MIX_DEFAULT.to;
       return `<div class="bk" style="grid-column:1/-1;gap:8px"><label class="row" style="gap:8px"><input type="checkbox" style="width:auto" id="rt-mix-${s.id}" ${on?"checked":""}> <b>🔀 Mix all courts at the end of the night</b></label>
         <div class="grid2"><label class="f">Mixing starts at<input id="rt-mixfrom-${s.id}" type="time" min="${esc(s.start)}" max="${esc(s.end)}" value="${esc(mf)}"></label>
           <label class="f">Last games start by<input id="rt-mixto-${s.id}" type="time" min="${esc(s.start)}" max="${esc(s.end)}" value="${esc(mt)}"></label></div>
@@ -1989,7 +2047,7 @@ function adminSession(s){
     ${(()=>{ const want=S.players.filter(p=>(p.remind||[]).includes(slotKey(s)) && p.email && !S.bookings.some(b=>b.sessionId===s.id && b.playerId===p.id && b.status!=="cancelled")).length;
       const tiles=[["bkl","👥","Bookings",`${booked}/${places}${cnt("waitlist")?` · ${cnt("waitlist")} waiting`:""}`],["wl","⏳","Waiting list",cnt("waitlist")?`${cnt("waitlist")} waiting`:"nobody waiting"],["addp","➕","Add a player","registered or walk-in"],["ci","✅","Check-in",`${here} of ${booked} here`],["rc","🛎️","Reception","check-in screen at the door"],
         ["mail","📧","Emails",want?`${want} want a reminder`:s.remindedAt?"reminder sent ✓":"reminder, rules"],["rot","🔄","Rotation",`${Number(s.gameMins)||GAME_MINS} min games · ${s.rotMode==="clock"?"timer":"by score"}`],["pr","🤝","Partners",`${(s.pairs||[]).length} pair${(s.pairs||[]).length===1?"":"s"}`],
-        ["es","✏️","Edit session","time, venue, courts, fee"],["hc","🔑","Host code",S.secrets[s.id]?"set":"not set"],["rp","🛎️","Reception PIN",s.rcPinHash?"set":"not set"],["pic","🖼️","Card photo",s.pic?"custom":"automatic"],["set","⚙️","Close or cancel",s.open===false?"booking closed":"booking open"]];
+        ["es","✏️","Edit session","time, venue, courts, fee"],["hc","🔑","Host code",S.secrets[s.id]?"set":"not set"],["rp","🛎️","Reception PIN",s.rcPinHash?"set":"not set"],["pic","🖼️","Card photo",s.pic?"custom":"automatic"],["mixc","🔀","Mix courts",(()=>{ const m=mixOf(s); return m&&Date.now()>=m.fromT&&Date.now()<=m.toT+3600e3 ? "mixing now: "+m.groups.map(g=>g.join("+")).join(" · ") : m?.live?"starts soon":"start or stop any time" })()],["set","⚙️","Close or cancel",s.open===false?"booking closed":"booking open"]];
       // Train & Play (coaching): only what a coaching session needs, a Coach code, and the players' notes for the coach
       if(kindOf(s)==="coach"){ const keepK=["bkl","wl","addp","mail","es","hc","pic","set"], nNotes=S.bookings.filter(b=>b.sessionId===s.id&&ACTIVE.includes(b.status)&&!b.hostId&&S.coachNotes[b.id]).length;
         for(let i=tiles.length-1;i>=0;i--) if(!keepK.includes(tiles[i][0])) tiles.splice(i,1);
@@ -2003,6 +2061,7 @@ function adminSession(s){
         wl:waitPanel(s),
         rot:rotPanel(s),
         pic:picPanel(s),
+        mixc:mixPanel(s),
         addp:`      <div class="grid2 sub-body">
         <label class="f">Player<input id="ap-name-${s.id}" list="ap-list-${s.id}" data-apsearch="${esc(s.id)}" placeholder="Search registered players, or type a new name" autocomplete="off"></label>
         <datalist id="ap-list-${s.id}">${S.players.filter(p=>!S.bookings.some(b=>b.sessionId===s.id && b.playerId===p.id && b.status!=="cancelled")).slice().sort((a,b)=>String(a.name).localeCompare(b.name)).map(p=>`<option value="${esc(apLabel(p))}"></option>`).join("")}</datalist>
@@ -2894,6 +2953,16 @@ document.addEventListener("click", async e=>{
     if(s) wlPing("freed", s.id); toast(`Released ${ls2.length} place${ls2.length>1?"s":""} ✓`); return }
   if(ds.spamrm && S.isAdmin){ await spamRemove(ds.spamrm); return }
   if(ds.sact && ds.sact.endsWith("|rc")){ const b2=document.createElement("button"); b2.dataset.rcopen=ds.sact.split("|")[0]; document.body.appendChild(b2); b2.click(); b2.remove(); return }
+  if(ds.mixpreset){ const i=ds.mixpreset.indexOf("|"), sid=ds.mixpreset.slice(0,i), gs=JSON.parse(ds.mixpreset.slice(i+1)); const s=S.sessions.find(x=>x.id===sid); if(!s) return;
+    courtsOf(s).forEach(c=>{ const el=$(`#mxg-${sid}-${c}`), k=gs.findIndex(g=>g.includes(c)); if(el) el.value = k<0 ? "" : String.fromCharCode(65+k) }); return }
+  if((ds.mixstart || ds.mixstop) && (S.isAdmin || canRun(S.sessions.find(x=>x.id===(ds.mixstart||ds.mixstop))))){ const sid=ds.mixstart||ds.mixstop, s=S.sessions.find(x=>x.id===sid); if(!s) return;
+    let mixNow;
+    if(ds.mixstart){ const by={}; courtsOf(s).forEach(c=>{ const v=$(`#mxg-${sid}-${c}`)?.value; if(v) (by[v] ||= []).push(c) });
+      const groups=mixGroups(s, Object.values(by)); if(!groups.length){ toast("Put at least 2 courts in the same group"); return }
+      mixNow={fromAt:nowIso(), groups} }
+    else { const m=mixOf(s); mixNow={fromAt: s.mixNow?.fromAt || new Date(m?.fromT||Date.now()).toISOString(), groups: m?.groups || mixGroups(s,null), toAt:nowIso()} }
+    const rot=lockCurrent(s), {id,...body}=s;
+    if(await save("sessions",id,{...body, rot, mixNow}, ds.mixstart?`🔀 Mixing ${mixNow.groups.map(g=>"Courts "+g.join("+")).join(" & ")} from the next game`:"Mixing stopped. Back to normal courts after the games on now")) render(); return }
   if(ds.picpick){ const [sid,n]=ds.picpick.split("|"); const s=S.sessions.find(x=>x.id===sid); if(!s) return;
     const old=S.picDraft?.[sid]||s.pic||{}; S.picDraft={...(S.picDraft||{}), [sid]:{src:"lib:"+n, x:old.src?.startsWith("lib:")||old.src?.startsWith("data:")?clampN(old.x,0,100,50):50, y:40, z:1}}; render(); return }
   if(ds.picundo){ delete (S.picDraft||{})[ds.picundo]; render(); return }
